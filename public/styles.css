@@ -757,6 +757,65 @@ select {
   font-size: 22px;
 }
 
+.trader-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  width: min(100%, 760px);
+  margin: 26px 0 12px;
+}
+
+.report-output .trader-heading-row h3 {
+  margin: 0;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.trader-position-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.trader-position-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid #3b4438;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .025);
+  color: #c4cdbd;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.trader-position-link:hover {
+  border-color: #718168;
+  background: rgba(255, 255, 255, .06);
+  color: var(--ink);
+}
+
+.trader-position-link:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .trader-heading-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .trader-position-link { min-height: 36px; }
+}
+
 .report-output table {
   width: min(100%, 760px);
   border-collapse: collapse;

@@ -2,6 +2,7 @@ import { requireApiAuth } from "../../lib/auth.js";
 import { DEFAULT_MODEL } from "../../src/config.js";
 import { readVercelJsonBody } from "../../src/http.js";
 import { runMarketViewJob } from "../../src/market-view/server-run.js";
+import { withTraderPositionLinks } from "../../src/market-view/position-links.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -28,7 +29,7 @@ export default async function handler(req, res) {
       serverSnapshotId: result.serverSnapshotId,
       localRunSnapshotId: result.localRunSnapshotId,
       report: result.report,
-      normalized: result.normalized,
+      normalized: withTraderPositionLinks(result.normalized),
       summaryFallback: result.summaryFallback,
       comparisonSnapshot: result.comparisonSnapshot,
       snapshotPersistence: result.snapshotPersistence,

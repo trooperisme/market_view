@@ -8,6 +8,7 @@ import {
 } from "./position-tools.js";
 import { ensureHyperdashDirectionalRead } from "./cohort-render.js";
 import { renderPearVaultPositions } from "./pear-vault-view.js";
+import { renderTraderPositionLinks } from "./trader-position-links.js";
 
 const runButton = document.querySelector("#run");
 const copyButton = document.querySelector("#copy");
@@ -213,6 +214,7 @@ function renderReportView(markdown, normalized, comparisonSnapshot = null) {
   enhanceOpenOrderTables();
   enhanceTraderPositionTables(normalized, comparisonSnapshot?.normalized || null);
   renderPearVaultPositions(normalized, comparisonSnapshot?.normalized || null, reportEl);
+  renderTraderPositionLinks(normalized, reportEl);
 }
 
 function highlightImportantHyperdashCohorts(normalized) {
