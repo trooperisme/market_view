@@ -17,11 +17,13 @@ function renderBtcUsdPeriod(period, reading, unit) {
 
 window.marketHealthPromise.then(payload=>{
   const snapshot=payload.btc;
-  const captured=Date.parse(snapshot.capturedAt);
-  if(snapshot.asset!=="BTC" || !Number.isFinite(captured) || Date.now()-captured>48*60*60*1000 || captured-Date.now()>5*60*1000) throw new Error("Source snapshot is stale or invalid");
+  if(snapshot?.error) throw new Error(snapshot.error);
+  const captured=Date.parse(snapshot?.capturedAt);
+  if(snapshot?.asset!=="BTC" || !Number.isFinite(captured) || Date.now()-captured>48*60*60*1000 || captured-Date.now()>5*60*1000) throw new Error("Source snapshot is stale or invalid");
   renderBtcUsdPeriod("daily",snapshot.daily,"days");
   renderBtcUsdPeriod("weekly",snapshot.weekly,"weeks");
-  document.getElementById("btc-trend-source").textContent=`Captured ${new Date(captured).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Ho_Chi_Minh"})} ICT`;
+  const missing=[!btcUsdPeriod(snapshot.daily,"days")&&"Daily",!btcUsdPeriod(snapshot.weekly,"weeks")&&"Weekly"].filter(Boolean);
+  document.getElementById("btc-trend-source").textContent=`${missing.length?`${missing.join(" / ")} unavailable at source · `:""}Captured ${new Date(captured).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Ho_Chi_Minh"})} ICT`;
 }).catch(error=>{
   renderBtcUsdPeriod("daily",null,"days");
   renderBtcUsdPeriod("weekly",null,"weeks");
