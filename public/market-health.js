@@ -1,21 +1,86 @@
+let cleanUpBreadthChart = () => {};
+
 function drawBreadthChart(data) {
-  const narrow=window.matchMedia("(max-width: 520px)").matches;
-  const W=narrow?440:1120,H=narrow?280:300,L=narrow?36:52,R=narrow?62:82,T=24,B=narrow?42:34, plotW=W-L-R, plotH=H-T-B, n=data.down.length;
-  const x=i=>L+(i/(n-1))*plotW, y=v=>T+((100-v)/100)*plotH;
-  const line=values=>values.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const hold=data.down.map((v,i)=>100-v-data.up[i]);
-  const grid=[0,25,50,75,100].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="rgba(255,255,255,.12)"/><text x="${L-10}" y="${y(v)+4}" fill="#a4a8ac" font-size="11" text-anchor="end">${v}%</text>`).join("");
-  const threshold=`<line x1="${L}" y1="${y(60)}" x2="${W-R}" y2="${y(60)}" stroke="#f34e54" stroke-width="1.4" stroke-dasharray="3 4"/><rect x="${L+5}" y="${y(60)-19}" width="180" height="18" rx="4" fill="#191b1d"/><text x="${L+10}" y="${y(60)-6}" fill="#ff898d" font-size="11" font-weight="700">EXTREME THRESHOLD · 60%</text>`;
-  const datePoints=narrow?[0,Math.floor((n-1)*.5),n-1]:[0,Math.floor((n-1)*.25),Math.floor((n-1)*.5),Math.floor((n-1)*.75),n-1];
-  const dateLabels=datePoints.map(i=>`<text x="${x(i)}" y="${H-7}" fill="#a4a8ac" font-size="${narrow?13:11}" text-anchor="middle">${data.dates[i]}</text>`).join("");
-  const endLabel=(values,color,txt)=>`<text x="${W-R+9}" y="${y(values.at(-1))+4}" fill="${color}" font-size="13" font-weight="800">${txt}</text>`;
-  const maxDown=Math.max(...data.down), peakIndex=data.down.indexOf(maxDown);
-  const peak=`<circle cx="${x(peakIndex)}" cy="${y(maxDown)}" r="4" fill="#f34e54" stroke="#fff" stroke-width="1.5"/><text x="${x(peakIndex)}" y="${y(maxDown)-11}" fill="#ff898d" text-anchor="middle" font-size="10" font-weight="700">PEAK ${maxDown}%</text>`;
-  const svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Breadth lines: UP ${data.up.at(-1)} percent, DOWN ${data.down.at(-1)} percent, HODL ${hold.at(-1).toFixed(1)} percent; 60 percent extreme threshold"><title>Market breadth and 60 percent extreme threshold</title>${grid}${threshold}<path d="${line(data.up)}" fill="none" stroke="#8bd35b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${line(data.down)}" fill="none" stroke="#f34e54" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${line(hold)}" fill="none" stroke="#6486f5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${peak}<circle cx="${x(n-1)}" cy="${y(data.down.at(-1))}" r="4" fill="#f34e54"/>${endLabel(data.down,"#f34e54",`▼ ${data.down.at(-1)}%`)}${endLabel(hold,"#829aff",`↔ ${hold.at(-1).toFixed(1)}%`)}${endLabel(data.up,"#8bd35b",`▲ ${data.up.at(-1)}%`)}${dateLabels}</svg>`;
-  document.getElementById("health-chart").innerHTML=svg;
-  const activity=document.getElementById("health-activity"); activity.innerHTML="";
-  const values=data.changed.slice(-20), max=Math.max(1,...values);
-  values.forEach((v,i)=>{const bar=document.createElement("span");bar.style.height=`${Math.max(12,v/max*100)}%`;bar.title=`${data.dates[data.changed.length-values.length+i]}: ${v} changed`;activity.append(bar);});
+  cleanUpBreadthChart();
+  const chart = document.getElementById("health-chart");
+  const W = Math.max(200, chart.clientWidth || 1120), H = W < 600 ? 236 : 268;
+  const L = 38, R = 18, T = 30, B = 34, plotW = W - L - R, n = data.down.length;
+  const x = i => L + i / (n - 1) * plotW;
+  const y = value => T + (100 - value) / 100 * (H - T - B);
+  const hold = data.down.map((value, i) => 100 - value - data.up[i]);
+  const series = [
+    { key: "up", label: "UP", values: data.up, color: "#8bd35b" },
+    { key: "down", label: "DOWN", values: data.down, color: "#f34e54" },
+    { key: "hold", label: "HODL", values: hold, color: "#6486f5" },
+  ];
+  series.forEach(s => { document.getElementById(`health-${s.key}`).textContent = `${s.values.at(-1).toFixed(1)}%`; });
+  const line = values => values.map((value, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(value).toFixed(1)}`).join(" ");
+  const grid = [0, 25, 50, 75, 100].map(value => `<line class="breadth-grid" x1="${L}" y1="${y(value)}" x2="${W - R}" y2="${y(value)}"/><text class="breadth-axis" x="${L - 9}" y="${y(value) + 4}" text-anchor="end">${value}%</text>`).join("");
+  const threshold = `<line class="breadth-threshold" x1="${L}" y1="${y(60)}" x2="${W - R}" y2="${y(60)}"/><line class="breadth-threshold" x1="${W - R - 112}" y1="10" x2="${W - R - 96}" y2="10"/><text class="breadth-threshold-label" x="${W - R}" y="14" text-anchor="end">60% extreme</text>`;
+  const datePoints = W < 600 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, Math.floor((n - 1) / 4), Math.floor((n - 1) / 2), Math.floor((n - 1) * .75), n - 1];
+  const dateLabels = datePoints.map((i, point) => `<text class="breadth-axis" x="${x(i)}" y="${H - 8}" text-anchor="${point === 0 ? "start" : point === datePoints.length - 1 ? "end" : "middle"}">${data.dates[i]}</text>`).join("");
+  const peakIndex = data.down.indexOf(Math.max(...data.down));
+  chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="slider" aria-label="Explore daily market breadth" aria-describedby="health-chart-help" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${n - 1}">
+    <title>Market breadth and 60 percent extreme threshold</title>
+    ${grid}${threshold}
+    ${series.map(s => `<path d="${line(s.values)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
+    <circle class="breadth-peak" cx="${x(peakIndex)}" cy="${y(data.down[peakIndex])}" r="3.5"><title>DOWN peak: ${data.down[peakIndex]}% on ${data.dates[peakIndex]}</title></circle>
+    <g class="breadth-crosshair" visibility="hidden" aria-hidden="true"><line y1="${T}" y2="${H - B}"/>${series.map(s => `<circle data-series="${s.key}" r="4" fill="${s.color}"/>`).join("")}</g>
+    ${dateLabels}
+  </svg>
+  <div class="breadth-tooltip" hidden aria-hidden="true">
+    <div class="breadth-tooltip__heading"><strong></strong><span hidden>DOWN peak</span></div>
+    ${series.map(s => `<div class="breadth-tooltip__row"><span><i class="${s.key}"></i>${s.label}</span><strong data-series="${s.key}"></strong></div>`).join("")}
+  </div>`;
+  const svg = chart.querySelector("svg"), crosshair = chart.querySelector(".breadth-crosshair");
+  const tooltip = chart.querySelector(".breadth-tooltip");
+  let selected = n - 1;
+  const valueText = i => `${data.dates[i]}: ${series.map(s => `${s.label} ${s.values[i].toFixed(1)} percent`).join(", ")}${i === peakIndex ? ", DOWN peak" : ""}`;
+  svg.setAttribute("aria-valuetext", valueText(selected));
+  function inspect(index) {
+    selected = Math.max(0, Math.min(n - 1, index));
+    svg.setAttribute("aria-valuenow", selected);
+    svg.setAttribute("aria-valuetext", valueText(selected));
+    crosshair.setAttribute("visibility", "visible");
+    crosshair.querySelector("line").setAttribute("x1", x(selected));
+    crosshair.querySelector("line").setAttribute("x2", x(selected));
+    series.forEach(s => {
+      const dot = crosshair.querySelector(`[data-series="${s.key}"]`);
+      dot.setAttribute("cx", x(selected));
+      dot.setAttribute("cy", y(s.values[selected]));
+      tooltip.querySelector(`[data-series="${s.key}"]`).textContent = `${s.values[selected].toFixed(1)}%`;
+    });
+    tooltip.querySelector(".breadth-tooltip__heading strong").textContent = data.dates[selected];
+    tooltip.querySelector(".breadth-tooltip__heading span").hidden = selected !== peakIndex;
+    tooltip.hidden = false;
+    // Place it beside the cursor, above the lines, and keep it inside the chart.
+    const left = x(selected) > W / 2 ? x(selected) - tooltip.offsetWidth - 14 : x(selected) + 14;
+    tooltip.style.left = `${Math.max(4, Math.min(W - tooltip.offsetWidth - 4, left))}px`;
+  }
+  function dismiss() {
+    tooltip.hidden = true;
+    crosshair.setAttribute("visibility", "hidden");
+  }
+  function inspectPointer(event) {
+    const bounds = svg.getBoundingClientRect();
+    inspect(Math.round(((event.clientX - bounds.left) / bounds.width * W - L) / plotW * (n - 1)));
+  }
+  svg.addEventListener("pointermove", inspectPointer);
+  svg.addEventListener("pointerdown", inspectPointer);
+  svg.addEventListener("pointerleave", event => { if (event.pointerType !== "touch") dismiss(); });
+  svg.addEventListener("pointercancel", dismiss);
+  svg.addEventListener("focus", () => inspect(selected));
+  svg.addEventListener("blur", dismiss);
+  svg.addEventListener("keydown", event => {
+    const index = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: n - 1 }[event.key];
+    if (index !== undefined) { event.preventDefault(); inspect(index); }
+    if (event.key === "Escape") dismiss();
+  });
+  const outside = event => { if (!chart.contains(event.target)) dismiss(); };
+  document.addEventListener("pointerdown", outside);
+  const observer = new ResizeObserver(() => { if (Math.abs(Math.max(200, chart.clientWidth) - W) > 1) drawBreadthChart(data); });
+  observer.observe(chart);
+  cleanUpBreadthChart = () => { observer.disconnect(); document.removeEventListener("pointerdown", outside); };
 }
 
 function liveBreadth(payload) {
@@ -52,7 +117,6 @@ function renderBreadth(d) {
 window.marketHealthPromise=fetch("/api/market-trends").then(async response=>{if(!response.ok) throw new Error((await response.json()).error||"Market feed unavailable");return response.json();});
 window.marketHealthPromise.then(payload=>{
   renderBreadth(liveBreadth(payload));
-  document.querySelector(".market-health__activity-label span").textContent="DAILY CHANGE SERIES UNAVAILABLE";
   document.querySelector(".market-health__sample").textContent=payload.source?.startsWith("Shumi")?"SHUMI · DAILY":"COINROTATOR · DAILY";
   document.querySelector(".market-health__foot>span").textContent=`${payload.source||"Market data"} · captured ${new Date(payload.capturedAt).toLocaleString()}`;
 }).catch(error=>{
@@ -61,5 +125,6 @@ window.marketHealthPromise.then(payload=>{
   document.getElementById("health-message").textContent="Breadth reading unavailable";
   document.getElementById("health-explanation").textContent="The source could not be checked. Try again later.";
   document.getElementById("health-chart").textContent="No verified breadth history is available.";
+  document.getElementById("health-last-date").textContent="Latest unavailable";
   document.querySelector(".market-health__foot>span").textContent="Market source unavailable";
 });

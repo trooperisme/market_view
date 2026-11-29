@@ -58,10 +58,16 @@
           <div class="btc-trend__note"><a href="https://coinrotator.app/coin/bitcoin?tab=analysis" target="_blank" rel="noreferrer">CoinRotator ↗</a><span id="btc-trend-source">Loading source…</span></div>
         </section>
         <div class="market-health__chart-wrap">
-          <div class="market-health__legend"><span><i class="up"></i>UP</span><span><i class="down"></i>DOWN</span><span><i class="hold"></i>HODL</span><span class="market-health__chart-range">30D BREADTH HISTORY</span></div>
-          <div class="market-health__chart" id="health-chart" role="img" aria-label="30 day market breadth history with 60 percent extreme threshold"></div>
-          <div class="market-health__activity-label"><span>DAILY CHANGE SERIES UNAVAILABLE</span><span id="health-last-date">LATEST · CHECKING</span></div>
-          <div class="market-health__activity" id="health-activity" aria-label="Daily count of coins with changed regime"></div>
+          <div class="market-health__chart-head">
+            <div class="market-health__legend" aria-label="Latest breadth shares">
+              <span class="market-health__legend-item"><i class="up" aria-hidden="true"></i><span>UP</span><strong id="health-up">—</strong></span>
+              <span class="market-health__legend-item"><i class="down" aria-hidden="true"></i><span>DOWN</span><strong id="health-down">—</strong></span>
+              <span class="market-health__legend-item"><i class="hold" aria-hidden="true"></i><span>HODL</span><strong id="health-hold">—</strong></span>
+            </div>
+            <div class="market-health__chart-meta"><span>30-day breadth</span><span id="health-last-date">Latest · checking</span></div>
+          </div>
+          <p id="health-chart-help" class="market-health__sr-only">Hover or tap to inspect a day. With the chart focused, use Left and Right to move by day, Home for the first day, End for the latest, and Escape to dismiss.</p>
+          <div class="market-health__chart" id="health-chart" role="group" aria-label="30 day market breadth history with 60 percent extreme threshold"></div>
         </div>
         <div class="market-health__foot"><span>Loading CoinRotator data…</span><details><summary>How the extreme read works</summary><p>Each line is the share of reporting coins in that state. The dotted 60% line marks an extreme when UP or DOWN crosses it. HODL is the remaining share. This concept does not predict a reversal.</p></details></div>
       </section>
