@@ -53,13 +53,12 @@ async function getMarketHealthHtml() {
 }
 
 function parseBtcMarkdown(markdown, capturedAt) {
-  const daily = markdown.match(/\*\*Daily Trend\*\*([\s\S]*?)\*\*Weekly Trend\*\*/i)?.[1];
-  const weekly = markdown.match(/\*\*Weekly Trend\*\*([\s\S]*?)(?:## Price Data|## Analysis)/i)?.[1];
-  if (!daily || !weekly) throw new Error("CoinRotator BTC trend sections are missing");
+  const daily = markdown.match(/\*\*Daily Trend\*\*([\s\S]*?)(?:\*\*Weekly Trend\*\*|## Price Data|## Analysis|$)/i)?.[1];
+  const weekly = markdown.match(/\*\*Weekly Trend\*\*([\s\S]*?)(?:## Price Data|## Analysis|$)/i)?.[1];
   const leg = (section, unit) => {
-    const match = section.match(/USD:\s*(UP|DOWN)\s*(\d+)\s*(days?|weeks?)/i);
+    const match = section?.match(/USD:\s*(UP|DOWN)\s*(\d+)\s*(days?|weeks?)/i);
     if (!match || !match[3].toLowerCase().startsWith(unit.slice(0, -1))) {
-      throw new Error(`BTC USD ${unit} trend is unavailable`);
+      return null;
     }
     return parseBtcLeg({ trend: match[1].toUpperCase(), streak: Number(match[2]) }, unit);
   };
@@ -68,9 +67,28 @@ function parseBtcMarkdown(markdown, capturedAt) {
 
 function parseBtcLeg(value, unit) {
   if (!value || !["UP", "DOWN"].includes(value.trend) || !Number.isInteger(value.streak) || value.streak < 1) {
-    throw new Error(`BTC USD ${unit} trend is unavailable`);
+    return null;
   }
   return { usd: { trend: value.trend, streak: value.streak, unit } };
+}
+
+async function fetchBtcTrends(buildId) {
+  if (!buildId) throw new Error("CoinRotator build ID is missing");
+  const btcUrl = `https://coinrotator.app/_next/data/${encodeURIComponent(buildId)}/coin/bitcoin.json?tab=analysis`;
+  try {
+    const btcPage = JSON.parse(await getText(btcUrl)).pageProps;
+    if (btcPage?.id !== "bitcoin" || !btcPage.signals) throw new Error("CoinRotator BTC signals are missing");
+    const btcTime = freshTime(btcPage.signals.snapshotAt, "CoinRotator BTC signals");
+    return {
+      asset: "BTC", capturedAt: new Date(btcTime).toISOString(),
+      daily: parseBtcLeg(btcPage.signals["1d"]?.usd, "days"),
+      weekly: parseBtcLeg(btcPage.signals["1w"]?.usd, "weeks"),
+    };
+  } catch (error) {
+    if (error.status !== 403) throw error;
+    const markdown = await scrape("https://coinrotator.app/coin/bitcoin?tab=analysis", "markdown");
+    return parseBtcMarkdown(markdown, new Date().toISOString());
+  }
 }
 
 async function fetchMarketTrends() {
@@ -81,7 +99,6 @@ async function fetchMarketTrends() {
   const seed = next.props?.pageProps?.marketHealthSeed;
   if (!Array.isArray(seed?.daily) || seed.daily.length < 60) throw new Error("CoinRotator breadth history is incomplete");
   const updatedAt = freshTime(seed.lastUpdated, "CoinRotator breadth history");
-  if (!next.buildId) throw new Error("CoinRotator build ID is missing");
   const year = new Date(updatedAt).getUTCFullYear();
   const history = seed.daily.map((row) => {
     let date = Date.parse(`${row.date}, ${year} UTC`);
@@ -98,22 +115,11 @@ async function fetchMarketTrends() {
   }
   const trends = Object.fromEntries(latest.map((row) => [row.trend, row.amount]));
 
-  const btcUrl = `https://coinrotator.app/_next/data/${encodeURIComponent(next.buildId)}/coin/bitcoin.json?tab=analysis`;
-  let btc;
-  try {
-    const btcPage = JSON.parse(await getText(btcUrl)).pageProps;
-    if (btcPage?.id !== "bitcoin" || !btcPage.signals) throw new Error("CoinRotator BTC signals are missing");
-    const btcTime = freshTime(btcPage.signals.snapshotAt, "CoinRotator BTC signals");
-    btc = {
-      asset: "BTC", capturedAt: new Date(btcTime).toISOString(),
-      daily: parseBtcLeg(btcPage.signals["1d"]?.usd, "days"),
-      weekly: parseBtcLeg(btcPage.signals["1w"]?.usd, "weeks"),
-    };
-  } catch (error) {
-    if (error.status !== 403) throw error;
-    const markdown = await scrape("https://coinrotator.app/coin/bitcoin?tab=analysis", "markdown");
-    btc = parseBtcMarkdown(markdown, new Date().toISOString());
-  }
+  // BTC availability is independent of the verified breadth series and of each USD period.
+  const btc = await fetchBtcTrends(next.buildId).catch((error) => ({
+    asset: "BTC", capturedAt: null, daily: null, weekly: null,
+    error: error.message || "CoinRotator BTC trends unavailable",
+  }));
   return {
     source: "CoinRotator", capturedAt: new Date().toISOString(),
     health: { data: { trends, total: latest.reduce((sum, row) => sum + row.amount, 0), reading: { comparison: {} } } },
