@@ -1,5 +1,6 @@
 import { isVuongMixed } from './vuong-mc-model.js';
-import { createVuongSummary, colorVuongPnl } from './vuong-mc-ui.js';
+import { colorVuongPnl } from './vuong-mc-ui.js';
+import { formatVuongSection } from './vuong-mc-format.js';
 import {
   buildPositionSizeIndex,
   deltaClass,
@@ -207,7 +208,7 @@ function renderMarkdown(markdown) {
 }
 
 function renderReportView(markdown, normalized, comparisonSnapshot = null) {
-  const reportWithCohortRead = ensureHyperdashDirectionalRead(markdown, normalized);
+  const reportWithCohortRead = ensureHyperdashDirectionalRead(formatVuongSection(markdown, normalized), normalized);
   currentMarkdown = reportWithCohortRead;
   reportEl.innerHTML = renderMarkdown(reportWithCohortRead);
   highlightImportantHyperdashCohorts(normalized);
@@ -334,13 +335,14 @@ function traderPositionMix(trader) {
 }
 
 function createTraderPositionMix(trader) {
-  if (isVuongMixed(trader)) return createVuongSummary(trader);
   const visual = document.createElement("div");
   visual.className = "trader-position-mix";
   const mix = traderPositionMix(trader);
   if (!mix) {
     visual.classList.add("trader-position-mix-unavailable");
-    visual.textContent = "Position mix unavailable — no active positions.";
+    visual.textContent = isVuongMixed(trader) && trader.positions?.length
+      ? "Position mix unavailable — active positions have no usable market value."
+      : "Position mix unavailable — no active positions.";
     return visual;
   }
 
