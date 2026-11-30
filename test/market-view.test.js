@@ -642,7 +642,7 @@ test("parses a Pear vault pair from canonical asset IDs with separate leg notion
     positions: [],
     pair_positions: positions,
   })] }, sampleAnalysis());
-  assert.match(report, /LONG BTC \/ SHORT MSTR · \$64,000\.00 gross/);
+  assert.match(report, /\| BTC \| MSTR \| \$64,000\.00 \|/);
   assert.match(report, /Estimated price PnL excludes fees, funding, and realized PnL/);
 });
 
