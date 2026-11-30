@@ -1,5 +1,5 @@
 import { isVuongMixed } from '../../public/vuong-mc-model.js';
-import { renderVuongSummary, renderVuongPositionTables } from './vuong-mc-report.js';
+import { renderVuongPositionTables } from './vuong-mc-report.js';
 import { money, numericValue, pct, sideLabel } from "./format.js";
 import { computeHyperdashCohorts } from "./compute.js";
 
@@ -267,7 +267,6 @@ function traderPositionMix(trader) {
 }
 
 function renderTraderPositionMix(trader) {
-  if (isVuongMixed(trader)) return renderVuongSummary(trader);
   const mix = traderPositionMix(trader);
   if (!mix.total) return trader.pair_positions?.length
     ? "Position mix: not computed — pair legs are kept separate from directional exposure."

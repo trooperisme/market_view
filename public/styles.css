@@ -618,10 +618,6 @@ select {
 .pear-profit { color: #69eda0; }
 .pear-delta-down,
 .pear-loss { color: #ff8480; }
-.trader-position-mix-header .pear-profit { color: #69eda0; }
-.trader-position-mix-header .pear-loss { color: #ff8480; }
-.trader-position-mix-header .delta-new { color: var(--amber); }
-.vuong-position-table td { white-space: nowrap; }
 .pear-delta-new { color: var(--amber); }
 .pear-delta-flat,
 .pear-delta-unavailable,

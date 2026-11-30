@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collectVuongMc, parseVuongOptions, VUONG_WALLETS } from '../src/market-view/vuong-mc.js';
 import { vuongSummary } from '../public/vuong-mc-model.js';
-import { renderReport } from '../src/market-view/report.js';
+import { renderReport, renderPositionTable } from '../src/market-view/report.js';
+import { formatVuongSection } from '../public/vuong-mc-format.js';
 import { withTraderPositionLinks } from '../src/market-view/position-links.js';
 
 function capture(direction = 'down', magnitude = '94.50') {
@@ -70,11 +71,32 @@ test('mixed report separates perp/option, sums signed USD, and keeps other entit
   assert.match(section, /Perp · Hyperliquid/);
   assert.match(section, /Option · Derive/);
   assert.match(section, /Total -\$90\.50/);
+  assert.match(section, /Position mix: Long 100\.0% · Short 0\.0%/);
+  const headers = section.split('\n').filter(line => /^\| (?:Symbol|Instrument) \|/.test(line));
+  assert.equal(headers[0], renderPositionTable(other).split('\n')[0]);
+  assert.equal(headers[0], '| Symbol | Side | Leverage | Size | Position Value | Entry | Unrealized PnL |');
+  assert.equal(headers[1], '| Instrument | Source | Side | Amount | Mkt Val | Mark | Avg Cost | UPnL | UPnL % |');
   assert.doesNotMatch(section, /no active positions/i);
   assert.match(report.split('### 2. Other')[1], /\| BTC \| Short ↓/);
   const enriched = withTraderPositionLinks(input);
   assert.equal(enriched.traders[0].position_links.length, 3);
   assert.deepEqual(enriched.traders[0].position_links.map(link => link.provider), ['Hyperdash','Hyperdash','Derive']);
+});
+
+test('saved mixed snapshots adopt standard columns without rewriting snapshot data or other entities', () => {
+  const trader = {name:'VuongMC',display_name:'Vương MC',long_pct:100,short_pct:0,position_sources:[{kind:'perp',status:'available',positions:[]},{kind:'option',status:'available',positions:[]}],positions:[]};
+  const before = '# Market View\n\n### 1. First\n\nUnchanged first table.\n\n';
+  const after = '### 3. Other\n\nUnchanged later table.\n\n## Market positioning summary\n\nKeep analysis.\n';
+  const legacy = before + '### 2. Vương MC\n\nPosition mix: 2 perp positions · 3 option positions\n\n| Symbol | Source | Wallet | Side | ROE % |\n|---|---|---|---|---|\n| HYPE | Hyperliquid | wallet | Long | 5 |\n\nNo visible open limit orders in this snapshot.\n\n' + after;
+  const input = {traders:[trader]}; const original=JSON.stringify(input);
+  const formatted = formatVuongSection(legacy,input);
+  assert.ok(formatted.startsWith(before));
+  assert.ok(formatted.endsWith(after));
+  assert.doesNotMatch(formatted,/\| Wallet \||ROE %/);
+  assert.match(formatted,/No visible open limit orders in this snapshot\./);
+  assert.equal(formatVuongSection(formatted,input),formatted);
+  assert.equal(JSON.stringify(input),original);
+  assert.equal(formatVuongSection(legacy,{traders:[{name:'other'}]}),legacy);
 });
 
 test('missing PnL content stays unknown even when its cell has a loss color', () => {
