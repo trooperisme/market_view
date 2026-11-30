@@ -9,7 +9,15 @@ export function withTraderPositionLinks(normalized) {
   if (!normalized?.traders) return normalized;
   return { ...normalized, traders: normalized.traders.map(trader => {
     let links = [];
-    if (trader.source === "Pear Vault") {
+    if (trader.name === "VuongMC" && trader.position_sources) {
+      links = trader.position_sources.map(source => ({
+        provider: source.provider === "Derive" ? "Derive" : "Hyperdash",
+        walletAddress: source.wallet_address,
+        url: source.provider === "Derive"
+          ? `https://app.derive.xyz/wallet/${source.wallet_address}?tab=positions`
+          : `https://hyperdash.com/address/${source.wallet_address}`,
+      }));
+    } else if (trader.source === "Pear Vault") {
       const url = trader.pair_profile_url || trader.pair_source_url;
       if (/^https:\/\/vaults\.pear\.garden\/0x[a-fA-F0-9]{40}\/?$/.test(url || "")) {
         links.push({ provider: "Pear", url, walletAddress: walletFromUrl(url) });

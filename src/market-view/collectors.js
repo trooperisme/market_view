@@ -1,3 +1,4 @@
+import { collectVuongMc } from './vuong-mc.js';
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
@@ -12,7 +13,6 @@ import {
   sourceUrls,
 } from "../config.js";
 import {
-  parseDeriveOptionPositions,
   parseHyperliquidAccountStats,
   parseHyperliquidAssetPositions,
   parseHyperdashCohorts,
@@ -336,7 +336,7 @@ export async function collectMarketViewInput({
     hansolarLighter,
     kyotoHypurrscan,
     giver,
-    vuongMcDerive,
+    vuongMc,
     onchainSorcerer,
     onchainSorcererAlt,
     coinbender,
@@ -356,7 +356,7 @@ export async function collectMarketViewInput({
     () => scrape(sourceUrls.hansolarLighter, { outputDir: cacheDir, name: "hansolar-lighter", formats: ["markdown", "html", "screenshot"] }),
     () => optionalHyperliquidState(sourceUrls.kyotoHypurrscan, { outputDir: cacheDir, name: "kyoto-hypurrscan" }),
     () => fetchHyperliquidClearinghouseState(vaultAddressFromUrl(sourceUrls.giver), { outputDir: cacheDir, name: "giver" }),
-    () => scrape(sourceUrls.vuongMcDerive, { outputDir: cacheDir, name: "vuong-mc-derive", formats: ["markdown", "html", "screenshot"], waitFor: 10000, timeout: 60000 }),
+    () => collectVuongMc({ outputDir: cacheDir, scrape }),
     () => optionalHyperliquidState(sourceUrls.onchainSorcerer, { outputDir: cacheDir, name: "onchain-sorcerer" }),
     () => optionalHyperliquidState(sourceUrls.onchainSorcererAlt, { outputDir: cacheDir, name: "onchain-sorcerer-alt" }),
     () => optionalHyperliquidState(sourceUrls.coinbender, { outputDir: cacheDir, name: "coinbender" }),
@@ -387,7 +387,6 @@ export async function collectMarketViewInput({
   const hansolarHypurrscanPositions = parseHyperliquidAssetPositions(hansolarHypurrscan.state);
   const hansolarLighterPositions = parseLighterPool(hansolarLighter.markdown, hansolarLighter.html);
   const kyotoHypurrscanPositions = parseHyperliquidAssetPositions(kyotoHypurrscan.state);
-  const vuongMcOptionPositions = parseDeriveOptionPositions(vuongMcDerive.markdown);
   const onchainSorcererPositions = [
     ...withPositionSource(parseHyperliquidAssetPositions(onchainSorcerer.state), "Hyperliquid 0xba4387"),
     ...withPositionSource(parseHyperliquidAssetPositions(onchainSorcererAlt.state), "Hyperliquid 0x1a02b0"),
@@ -415,7 +414,7 @@ export async function collectMarketViewInput({
       hansolarHypurrscan,
       hansolarLighter,
       kyotoHypurrscan,
-      vuongMcDerive,
+      ...vuongMc.position_sources.filter(source => source.status === "unavailable").map(source => ({ status: "unavailable", source_name: `vuong-mc-${source.provider.toLowerCase()}-${source.wallet_address}`, error: source.error })),
       onchainSorcerer,
       onchainSorcererAlt,
       coinbender,
@@ -452,16 +451,7 @@ export async function collectMarketViewInput({
         account_stats: parseHyperliquidAccountStats(giver),
         positions: parseHyperliquidAssetPositions(giver),
       },
-      {
-        name: "VuongMC",
-        display_name: "Vương MC",
-        source: "Derive Options",
-        account_stats: vuongMcOptionPositions.length
-          ? `Live Derive scrape maxAge=0 | Wallet 0xe575ff507bbde43aa48315312365253304dfbe63 | ${vuongMcOptionPositions.length} active option position${vuongMcOptionPositions.length === 1 ? "" : "s"}`
-          : "Live Derive scrape maxAge=0 | Option positions unavailable from source",
-        status: vuongMcOptionPositions.length ? undefined : "positions_unavailable",
-        positions: withPositionSource(vuongMcOptionPositions, "Derive"),
-      },
+      vuongMc,
       {
         name: "OnchainSorcerer",
         display_name: "OnchainSorcerer 🪄",

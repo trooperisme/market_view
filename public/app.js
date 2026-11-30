@@ -1,3 +1,5 @@
+import { isVuongMixed } from './vuong-mc-model.js';
+import { createVuongSummary, colorVuongPnl } from './vuong-mc-ui.js';
 import {
   buildPositionSizeIndex,
   deltaClass,
@@ -288,13 +290,13 @@ function collapsePositionDetails() {
     headingText: "Largest positions by trader",
     statsPrefix: "Account stats:",
     summaryLabel: (tables) => {
-      const positionTable = tables.find((table) => Array.from(table.querySelectorAll("thead th"))
+      const positionTables = tables.filter((table) => Array.from(table.querySelectorAll("thead th"))
         .some((cell) => ["Position Value", "Mkt Val"].includes(cell.textContent.trim())));
       const orderTable = tables.find((table) => Array.from(table.querySelectorAll("thead th"))
         .every((cell) => ["Token", "Side", "Price", "Value", "Size"].includes(cell.textContent.trim())));
       const parts = [];
-      if (positionTable) {
-        const count = positionTable.querySelectorAll("tbody tr").length;
+      if (positionTables.length) {
+        const count = positionTables.reduce((sum, table) => sum + table.querySelectorAll("tbody tr").length, 0);
         parts.push(`${count} position${count === 1 ? "" : "s"}`);
       }
       if (orderTable) {
@@ -332,6 +334,7 @@ function traderPositionMix(trader) {
 }
 
 function createTraderPositionMix(trader) {
+  if (isVuongMixed(trader)) return createVuongSummary(trader);
   const visual = document.createElement("div");
   visual.className = "trader-position-mix";
   const mix = traderPositionMix(trader);
@@ -509,7 +512,10 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
   let tableIndex = 0;
 
   for (const trader of traders) {
-    const positions = trader.positions || [];
+    const groups = isVuongMixed(trader)
+      ? ['perp', 'option'].map(kind => (trader.positions || []).filter(position => position.instrument_type === kind))
+      : [trader.positions || []];
+    for (const positions of groups) {
     if (!positions.length) continue;
 
     const orderedPositions = [...positions]
@@ -519,6 +525,7 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
     tableIndex += 1;
     if (!table) continue;
 
+    if (isVuongMixed(trader)) colorVuongPnl(table);
     const headerCells = Array.from(table.querySelectorAll("thead th"));
     const isOptionTable = positions.some((position) => position.instrument_type === "option");
     if (isOptionTable) {
@@ -571,6 +578,7 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
       sortButton.querySelector(".sort-caret").textContent = nextDirection === "asc" ? "↑" : "↓";
       sortTableRowsByPositionValue(table.querySelector("tbody"), nextDirection);
     });
+    }
   }
 }
 

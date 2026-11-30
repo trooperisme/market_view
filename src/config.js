@@ -26,6 +26,8 @@ export const sourceUrls = {
   hansolarLighter: "https://app.lighter.xyz/public-pools/281474976694250",
   kyotoHypurrscan: "https://hypurrscan.io/address/0x06184a3d663dae6f40420cb536dcab7fe9492475#perps",
   giver: "https://hypurrscan.io/vault/0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+  vuongMcHyperliquid: "https://hypurrscan.io/address/0xe575ff507bbde43aa48315312365253304dfbe63#perps",
+  vuongMcHyperliquidAlt: "https://hypurrscan.io/address/0xdac65d9157fa73a5f6ccabb69528930dabd1454b#perps",
   vuongMcDerive: "https://app.derive.xyz/wallet/0xe575ff507bbde43aa48315312365253304dfbe63?tab=positions",
   onchainSorcerer: "https://hypurrscan.io/address/0xba4387ac1a36f648d1044b2f79023d1f42aa8ee3#perps",
   onchainSorcererAlt: "https://hypurrscan.io/address/0x1a02b0e7d51cccdeb4b9ebedbca5607872dac5fe#perps",
@@ -43,6 +45,8 @@ export const sourceUrls = {
 };
 
 export const marketViewHypurrscanOrderSources = [
+  { entity: "VuongMC", id: "vuong-mc-hl", label: "Hyperliquid 0xe575ff", url: sourceUrls.vuongMcHyperliquid },
+  { entity: "VuongMC", id: "vuong-mc-hl-alt", label: "Hyperliquid 0xdac65d", url: sourceUrls.vuongMcHyperliquidAlt },
   { entity: "Hansolar", id: "hansolar", label: "Hypurrscan 0x9b8d", url: sourceUrls.hansolarHypurrscan },
   { entity: "Giver", id: "giver", label: "Hypurrscan Vault", url: sourceUrls.giver },
   { entity: "0xKyoto", id: "kyoto", label: "Hypurrscan 0x06184a", url: sourceUrls.kyotoHypurrscan },
