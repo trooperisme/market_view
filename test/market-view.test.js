@@ -15,6 +15,7 @@ import { vietnamDateKey } from "../api/market-view/daily.js";
 import {
   listMarketViewSnapshots,
   normalizeSupabaseUrl,
+  readLatestMarketViewSnapshot,
   saveMarketViewSnapshot,
   snapshotQuality,
 } from "../src/market-view/supabase-snapshots.js";
@@ -886,6 +887,18 @@ test("lists Supabase snapshots through PostgREST", async () => {
     assert.equal(snapshots[0].storage, "supabase");
     assert.match(requests[0].url, /^https:\/\/test-project.supabase.co\/rest\/v1\/market_view_snapshots\?/);
     assert.equal(requests[0].options.headers.apikey, "test-service-role");
+  });
+});
+
+test("matches the scheduled snapshot source without double-encoding the colon", async () => {
+  await withSupabaseEnv(async () => {
+    const source = "scheduled:2026-12-03";
+    globalThis.fetch = async (url) => {
+      assert.equal(new URL(url).searchParams.get("source"), "eq." + source);
+      return jsonResponse(200, [{ id: "scheduled-read", source, normalized: { source_errors: [] } }]);
+    };
+    const snapshot = await readLatestMarketViewSnapshot({ source });
+    assert.equal(snapshot?.id, "scheduled-read");
   });
 });
 
