@@ -17,6 +17,7 @@ export async function generateMarketViewReport({
   scrapeMaxAttempts = 4,
   llmTimeoutMs,
   llmBackupTimeoutMs,
+  onProgress,
 } = {}) {
   const resolvedOutputDir = resolve(outputDir || marketViewRunDir());
   await mkdir(resolvedOutputDir, { recursive: true });
@@ -26,11 +27,14 @@ export async function generateMarketViewReport({
       includeOpenOrders,
       sourceConcurrency,
       scrapeMaxAttempts,
+      onProgress,
     })
     : JSON.parse(await readFile(resolve(inputPath), "utf8")));
+  onProgress?.(76, "Normalizing positions");
   const input = buildComputedInput(rawInput);
   await writeFile(join(resolvedOutputDir, "normalized-input.json"), JSON.stringify(input, null, 2));
 
+  onProgress?.(84, "Building the market read");
   let result;
   let summaryFallback = false;
   try {
@@ -48,6 +52,7 @@ export async function generateMarketViewReport({
   await writeFile(join(resolvedOutputDir, "analysis.json"), JSON.stringify(result.parsed, null, 2));
 
   const report = renderReport(input, result.parsed);
+  onProgress?.(96, "Saving the market read");
   await writeFile(join(resolvedOutputDir, "report.md"), report);
   return {
     model,

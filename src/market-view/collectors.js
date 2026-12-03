@@ -46,11 +46,16 @@ async function waitForFirecrawlSlot(minIntervalMs = FIRECRAWL_MIN_INTERVAL_MS) {
   await ticket;
 }
 
-export async function runLimited(tasks, limit = 5) {
+export async function runLimited(tasks, limit = 5, onTaskComplete) {
   const results = [];
+  let completed = 0;
   for (let index = 0; index < tasks.length; index += limit) {
     const batch = tasks.slice(index, index + limit);
-    results.push(...await Promise.all(batch.map((task) => task())));
+    results.push(...await Promise.all(batch.map(async (task) => {
+      const result = await task();
+      onTaskComplete?.(++completed, tasks.length);
+      return result;
+    })));
   }
   return results;
 }
@@ -306,7 +311,7 @@ export function attachOpenOrders(traders, sourceDefinitions, scrapeResults) {
   });
 }
 
-export async function collectHypurrscanOpenOrders({ outputDir, maxAttempts = 4 } = {}) {
+export async function collectHypurrscanOpenOrders({ outputDir, maxAttempts = 4, onTaskComplete } = {}) {
   if (!outputDir) throw new Error("collectHypurrscanOpenOrders requires outputDir");
   return runLimited(
     marketViewHypurrscanOrderSources.map((source) => () => optionalScrapeMarkdown(
@@ -314,6 +319,7 @@ export async function collectHypurrscanOpenOrders({ outputDir, maxAttempts = 4 }
       { outputDir, name: `${source.id}-orders`, timeout: 60000, maxAttempts },
     )),
     1,
+    onTaskComplete,
   );
 }
 
@@ -322,6 +328,7 @@ export async function collectMarketViewInput({
   includeOpenOrders = true,
   sourceConcurrency = FIRECRAWL_SOURCE_CONCURRENCY,
   scrapeMaxAttempts = 4,
+  onProgress,
 } = {}) {
   const cacheDir = join(outputDir, "sources");
   await mkdir(cacheDir, { recursive: true });
@@ -376,10 +383,14 @@ export async function collectMarketViewInput({
         return { pairPositions: [], allocation: null, positionCount: 0, status: "unavailable", source_name: "pear-moritzpike-vault", error: error.message };
       }
     },
-  ], sourceConcurrency);
+  ], sourceConcurrency, onProgress && ((done, total) => onProgress(1 + Math.floor(done / total * (includeOpenOrders ? 53 : 72)), "Scraping source data")));
 
   const openOrderScrapes = includeOpenOrders
-    ? await collectHypurrscanOpenOrders({ outputDir: cacheDir, maxAttempts: scrapeMaxAttempts })
+    ? await collectHypurrscanOpenOrders({
+      outputDir: cacheDir,
+      maxAttempts: scrapeMaxAttempts,
+      onTaskComplete: onProgress && ((done, total) => onProgress(54 + Math.floor(done / total * 19), "Scraping open orders")),
+    })
     : [];
   const orderSources = includeOpenOrders ? marketViewHypurrscanOrderSources : [];
 

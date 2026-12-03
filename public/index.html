@@ -4,36 +4,58 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#090a08" />
-    <title>Market View</title>
+    <title>Market View · Positioning desk</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/market-health.css" />
+    <link rel="stylesheet" href="/desk.css" />
+    <link rel="stylesheet" href="/scan-loader.css" />
   </head>
   <body>
     <main class="app-shell">
-      <section class="command-surface" aria-labelledby="workflow-title">
-        <div class="command-copy">
-          <p class="eyebrow">Your market, made clear</p>
-          <h1 id="workflow-title">Market View</h1>
-          <p class="lede">A short read on what traders are doing and what stands out.</p>
+      <header class="terminal-header">
+        <a class="terminal-brand" href="/" aria-label="Market View home"><span aria-hidden="true">◩</span> MARKET VIEW</a>
+        <nav aria-label="Dashboard sections"><a href="#cohort-desk">Positioning</a><a href="#market-health">Regime</a><a href="#market-read">Full read</a></nav>
+        <div class="terminal-actions">
+          <span class="local-tag" id="local-mode" hidden></span>
+          <button type="button" id="run">New scan ↗</button>
         </div>
+      </header>
 
-        <div class="run-panel" aria-label="Market View runner">
-          <button id="run" class="run-button" type="button">
-            Refresh market read
-          </button>
-          <p id="status" class="status-line" role="status">Ready when you are.</p>
+      <section class="desk-heading" aria-labelledby="workflow-title">
+        <h1 id="workflow-title">Positioning desk<span>.</span></h1>
+        <div class="desk-datestamp"><span id="read-timestamp">Loading saved read…</span><span id="read-quality"></span></div>
+        <p id="status" class="sr-desk" role="status"></p>
+      </section>
+
+      <section class="snapshot-strip desk-timeline" aria-label="Saved report snapshots">
+        <strong>Past reads</strong>
+        <div id="snapshots" class="snapshot-list"><button type="button" disabled>Loading saved reads</button></div>
+        <div class="timeline-buttons">
+          <button type="button" id="older-read" aria-label="Older saved read" disabled>←</button>
+          <button type="button" id="newer-read" aria-label="Newer saved read" disabled>→</button>
         </div>
       </section>
 
-      <section class="snapshot-strip" aria-label="Saved report snapshots">
-        <div class="snapshot-heading">
-          <span>Recent</span>
-          <strong>Past reads</strong>
-        </div>
-        <div id="snapshots" class="snapshot-list">
-          <button type="button" disabled>No snapshots loaded</button>
+      <div class="desk-main">
+      <section class="desk-panel" id="cohort-desk" aria-labelledby="cohort-title">
+        <header class="desk-panel-heading"><h2 id="cohort-title">Hyperdash cohort split</h2><a href="#cohort-detail">Cohort table ↘</a></header>
+        <div class="cohort-content">
+          <div class="verdict">
+            <strong id="cohort-direction">—</strong>
+            <div><b id="cohort-confidence"></b><p id="cohort-narrative">Reading the saved cohort data…</p></div>
+          </div>
+          <div id="cohort-bars" class="cohort-bars"></div>
+          <div class="scale-caption"><span>← Net short</span><span>0</span><span>Net long →</span></div>
+          <p class="cohort-note">Net share = (long − short) / total exposure. <span class="prior-key">┆</span> Prior read.</p>
         </div>
       </section>
+      <section class="desk-panel tape" aria-labelledby="tape-title">
+        <header class="desk-panel-heading"><h2 id="tape-title">Position changes</h2><span id="comparison-caption"></span></header>
+        <div id="position-tape" class="position-tape"></div>
+        <p class="tape-note">Ranked by absolute change in position quantity (%).</p>
+      </section>
+      </div>
 
       <section class="market-health" id="market-health" aria-labelledby="market-health-title">
         <div class="market-health__topline">
@@ -72,7 +94,7 @@
         <div class="market-health__foot"><span>Loading CoinRotator data…</span><details><summary>How the extreme read works</summary><p>Each line is the share of reporting coins in that state. The dotted 60% line marks an extreme when UP or DOWN crosses it. HODL is the remaining share. This concept does not predict a reversal.</p></details></div>
       </section>
 
-      <section class="workspace">
+      <section class="workspace" id="market-read">
         <article class="report-view" aria-label="Generated report">
           <div class="report-toolbar">
             <h2>Market read</h2>
@@ -84,6 +106,29 @@
         </article>
       </section>
     </main>
+
+    <dialog class="scan-dialog" id="scan-loader" aria-labelledby="scan-title">
+      <header class="scan-top">
+        <div><span class="scan-logo" aria-hidden="true">◩</span> MARKET VIEW <span class="scan-separator">/</span> NEW SCAN</div>
+        <button type="button" class="scan-dismiss" id="scan-dismiss">Minimize −</button>
+      </header>
+      <section class="scan-content">
+        <h2 id="scan-title">Scanning market data<span>.</span></h2>
+        <div class="scan-wave" id="scan-wave" aria-hidden="true"></div>
+        <div class="scan-meter">
+          <div class="scan-meter-frame">
+            <div class="scan-meter-track" id="scan-progress" role="progressbar" aria-label="Market scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="1">
+              <div class="scan-meter-fill"></div>
+              <span class="scan-meter-label" id="scan-percent">1%</span>
+            </div>
+          </div>
+        </div>
+        <p class="scan-caption" role="status"><span id="scan-caption-text">Starting market scan</span> <span aria-hidden="true">·</span> <span id="scan-elapsed" aria-label="Elapsed time" aria-live="off">00:00</span></p>
+        <div class="scan-footer" id="scan-footer" hidden>
+          <button id="scan-return" type="button">View new read ↗</button>
+        </div>
+      </section>
+    </dialog>
 
     <script src="/market-health.js" defer></script>
     <script src="/btc-usd-trend.js" defer></script>

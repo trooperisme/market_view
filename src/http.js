@@ -7,6 +7,7 @@ export const contentTypes = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -20,6 +21,25 @@ export function sendJson(res, status, data) {
     "Content-Length": Buffer.byteLength(body),
   });
   res.end(body);
+}
+
+export async function streamMarketViewRun(res, run) {
+  res.writeHead(200, {
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  const send = (event) => {
+    if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(event) + "\n");
+  };
+  try {
+    send({ type: "progress", percent: 1, message: "Starting market scan" });
+    const result = await run((percent, message) => send({ type: "progress", percent, message }));
+    send({ type: "result", result });
+  } catch (error) {
+    send({ type: "error", message: error.message || "Market View scan failed." });
+  } finally {
+    if (!res.destroyed) res.end();
+  }
 }
 
 export function readJsonBody(req) {

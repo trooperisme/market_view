@@ -1,3 +1,5 @@
+import { createScanLoader, requestMarketScan } from "./scan-loader.js";
+import { renderPositioningDesk } from "./desk.js";
 import { isVuongMixed } from './vuong-mc-model.js';
 import { colorVuongPnl } from './vuong-mc-ui.js';
 import { formatVuongSection } from './vuong-mc-format.js';
@@ -18,9 +20,13 @@ const copyButton = document.querySelector("#copy");
 const statusLine = document.querySelector("#status");
 const reportEl = document.querySelector("#report");
 const snapshotsEl = document.querySelector("#snapshots");
+const scanLoader = createScanLoader(runButton);
+let isVercel = false;
 
 let currentMarkdown = "";
 let currentSnapshotId = null;
+let selectedReadId = null;
+let snapshotRequest = 0;
 let currentNormalized = null;
 const BROWSER_SNAPSHOT_PREFIX = "market-view:snapshot:";
 const MAX_BROWSER_SNAPSHOTS = 8;
@@ -218,6 +224,7 @@ function renderReportView(markdown, normalized, comparisonSnapshot = null) {
   enhanceTraderPositionTables(normalized, comparisonSnapshot?.normalized || null);
   renderPearVaultPositions(normalized, comparisonSnapshot?.normalized || null, reportEl);
   renderTraderPositionLinks(normalized, reportEl);
+  renderPositioningDesk(normalized, comparisonSnapshot, selectedReadId);
 }
 
 function highlightImportantHyperdashCohorts(normalized) {
@@ -585,41 +592,24 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
 }
 
 async function runWorkflow() {
-  runButton.disabled = true;
-  copyButton.disabled = true;
-  reportEl.innerHTML = "<p class=\"empty-state\">Putting together the latest read…</p>";
-  setStatus("Refreshing the market read…");
-
+  if (scanLoader.active()) {
+    scanLoader.show();
+    return;
+  }
+  scanLoader.start();
   try {
-    const previousBrowserSnapshot = collectBrowserSnapshots()
-      .find((snapshot) => snapshot.normalized?.hyperdash_cohorts?.length) || null;
-    const response = await fetch("/api/market-view/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Workflow failed.");
-
-    currentMarkdown = payload.report;
-    currentSnapshotId = payload.snapshotId;
-    currentNormalized = payload.normalized || null;
-    const comparisonSnapshot = payload.comparisonSnapshot || previousBrowserSnapshot;
-    renderReportView(currentMarkdown, currentNormalized, comparisonSnapshot);
-    saveBrowserSnapshot(payload);
-    setStatus(payload.summaryFallback
-      ? "Updated. AI summary is unavailable, so this read is based on the position data."
-      : "Updated. Your market read is ready.");
+    const payload = await requestMarketScan(scanLoader.progress);
+    if (payload.simulation) {
+      scanLoader.complete("Local test complete · using a saved read", () => loadSnapshot(payload.readId));
+      return;
+    }
+    const saved = saveBrowserSnapshot(payload);
+    const readId = payload.serverSnapshotId || (!isVercel && payload.localRunSnapshotId) || (saved.saved ? saved.snapshot.id : null);
+    const summary = payload.summaryFallback ? "Data-only market read ready" : "Market read ready";
+    scanLoader.complete(summary, readId && (() => loadSnapshot(readId)));
     await loadSnapshots();
   } catch (error) {
-    currentMarkdown = "";
-    currentSnapshotId = null;
-    currentNormalized = null;
-    reportEl.innerHTML = "<p class=\"empty-state\">This read could not be refreshed. Try again in a moment.</p>";
-    setStatus("Couldn't refresh the market read.");
-  } finally {
-    runButton.disabled = false;
-    copyButton.disabled = false;
+    scanLoader.fail(error.message || "The market scan failed.");
   }
 }
 
@@ -662,12 +652,16 @@ function renderSnapshots(snapshots) {
         hour: "2-digit",
         minute: "2-digit",
       });
-      return `<button type="button" data-snapshot="${escapeHtml(snapshot.id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(snapshot.subtitle.replace(/^Date:\\s*/, ""))}</strong></button>`;
+      return `<button type="button" data-snapshot="${escapeHtml(snapshot.id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(snapshot.quality?.status === "complete" ? "Complete" : "Partial")}</strong></button>`;
     })
     .join("");
+  const selected = [...snapshotsEl.querySelectorAll("[data-snapshot]")]
+    .find((button) => button.dataset.snapshot === selectedReadId);
+  selected?.setAttribute("aria-current", "true");
 }
 
 async function loadSnapshot(id) {
+  const request = ++snapshotRequest;
   setStatus("Loading saved snapshot.");
   try {
     if (id.startsWith("browser-")) {
@@ -675,6 +669,7 @@ async function loadSnapshot(id) {
       if (!snapshot) throw new Error("Browser snapshot not found.");
       currentMarkdown = snapshot.report;
       currentSnapshotId = snapshot.serverSnapshotId;
+      selectedReadId = id;
       currentNormalized = snapshot.normalized || null;
       renderReportView(currentMarkdown, currentNormalized, findLatestPriorSnapshot(collectBrowserSnapshots(), snapshot));
       setStatus(`Loaded browser snapshot ${id}.`);
@@ -685,12 +680,14 @@ async function loadSnapshot(id) {
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Could not load snapshot.");
     currentMarkdown = payload.report;
+    if (request !== snapshotRequest) return;
     currentSnapshotId = payload.id;
+    selectedReadId = id;
     currentNormalized = payload.normalized || null;
     renderReportView(currentMarkdown, currentNormalized, payload.comparisonSnapshot || null);
     setStatus(`Loaded snapshot ${id}.`);
   } catch (error) {
-    setStatus("Couldn't load that past read.");
+    if (request === snapshotRequest) setStatus("Couldn't load that past read.");
   }
 }
 
@@ -714,7 +711,11 @@ snapshotsEl.addEventListener("click", (event) => {
 fetch("/api/health")
   .then((response) => response.json())
   .then((health) => {
-    if (!health.hasNvidiaKey) {
+    isVercel = health.runtime === "vercel";
+    const localMode = document.getElementById("local-mode");
+    localMode.textContent = health.simulation ? "LOCAL TEST" : "LOCAL";
+    localMode.hidden = isVercel;
+    if (!health.hasNvidiaKey && !health.simulation) {
       setStatus("AI commentary is offline. A data-based read is still available.");
     }
   })

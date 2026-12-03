@@ -48,7 +48,8 @@ export async function readSnapshot(id, { runsDir = RUNS_DIR } = {}) {
     normalized = null;
   }
 
-  return { id, report, analysis, normalized };
+  const createdAt = (await stat(join(snapshotDir, "report.md"))).mtime.toISOString();
+  return { id, createdAt, report, analysis, normalized };
 }
 
 export async function readSnapshotWithComparison(id, { runsDir = RUNS_DIR } = {}) {

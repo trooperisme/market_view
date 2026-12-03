@@ -40,7 +40,7 @@ MARKET_VIEW_PASSWORD=your_password_here
 CRON_SECRET=random_secret_for_the_daily_market_view_job
 ```
 
-The production deployment registers a Vercel Cron job at `00:00 UTC` (07:00
+The production deployment registers a Vercel Cron job at `01:00 UTC` (08:00
 GMT+7) for `/api/market-view/daily`. It performs a fresh scan with open-limit
 orders enabled, deduplicates completed scheduled snapshots per Vietnam date,
 and marks the run failed if persistence cannot be confirmed.
