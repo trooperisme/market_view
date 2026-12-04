@@ -375,6 +375,7 @@ export async function collectMarketViewInput({
     convexityBtc,
     fhdHypurrscan,
     imBallzyHypurrscan,
+    ansem,
     hyperdash,
     moritzpikeVault,
   ] = await runLimited([
@@ -395,6 +396,7 @@ export async function collectMarketViewInput({
     () => optionalHyperliquidState(sourceUrls.convexityBtc, { outputDir: cacheDir, name: "convexity-btc" }),
     () => optionalHyperliquidState(sourceUrls.fhdHypurrscan, { outputDir: cacheDir, name: "fhd" }),
     () => optionalHyperliquidState(sourceUrls.imBallzyHypurrscan, { outputDir: cacheDir, name: "imballzy" }),
+    () => optionalHyperliquidState(sourceUrls.ansemHypurrscan, { outputDir: cacheDir, name: "ansem", includeBuilderDexes: true }),
     () => scrape(sourceUrls.hyperdash, { outputDir: cacheDir, name: "hyperdash", formats: ["markdown", "screenshot"], timeout: 60000 }),
     async () => {
       try {
@@ -428,6 +430,7 @@ export async function collectMarketViewInput({
   ];
   const fhdPositions = parseHyperliquidAssetPositions(fhdHypurrscan.state);
   const imBallzyPositions = parseHyperliquidAssetPositions(imBallzyHypurrscan.state);
+  const ansemPositions = parseHyperliquidAssetPositions(ansem.state);
   const convexityBtcPositions = withPositionSource(
     parseHyperliquidAssetPositions(convexityBtc.state),
     "Hyperliquid",
@@ -457,6 +460,7 @@ export async function collectMarketViewInput({
       convexityBtc,
       fhdHypurrscan,
       imBallzyHypurrscan,
+      ansem,
       hyperdash,
       moritzpikeVault,
       ...openOrderScrapes,
@@ -557,6 +561,16 @@ export async function collectMarketViewInput({
         account_stats: `Live scrape maxAge=0 | Wallet 0x39c3492e9171872eac6a99d9c0b6dbae5d4ae959 | ${imBallzyPositions.length} active position${imBallzyPositions.length === 1 ? "" : "s"}`,
         status: imBallzyPositions.length ? undefined : "no_active_positions",
         positions: imBallzyPositions,
+      },
+      {
+        name: "Ansem",
+        display_name: "Ansem",
+        source: "Hyperliquid",
+        account_stats: `Wallet ${hypurrscanWalletFromUrl(sourceUrls.ansemHypurrscan)}`,
+        status: ansem.status === "unavailable"
+          ? "positions_unavailable"
+          : ansemPositions.length ? undefined : "no_active_positions",
+        positions: ansemPositions,
       },
       {
         name: "moritzpike vault",
