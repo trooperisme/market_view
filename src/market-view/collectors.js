@@ -173,37 +173,57 @@ export function vaultAddressFromUrl(url) {
   return address;
 }
 
-export async function fetchHyperliquidClearinghouseState(user, { outputDir, name, dex = "" } = {}) {
-  await mkdir(outputDir, { recursive: true });
-  const response = await fetch(HYPERLIQUID_INFO_URL, {
+function fetchHyperliquidInfo(payload) {
+  return fetch(HYPERLIQUID_INFO_URL, {
     method: "POST",
     signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type: "clearinghouseState", user, ...(dex ? { dex } : {}) }),
+    body: JSON.stringify(payload),
   });
+}
+
+async function fetchHyperliquidPerpDexNames() {
+  const response = await fetchHyperliquidInfo({ type: "perpDexs" });
+  if (!response.ok) throw new Error(`Hyperliquid perp venue lookup failed: ${response.status}`);
+  const dexes = await response.json();
+  if (!Array.isArray(dexes) || dexes[0] !== null) {
+    throw new Error("Invalid Hyperliquid perp venue list");
+  }
+  const builderDexes = dexes.slice(1).map((dex) => dex?.name);
+  if (builderDexes.some((name) => typeof name !== "string" || !name.trim())) {
+    throw new Error("Invalid Hyperliquid perp venue name");
+  }
+  return ["", ...new Set(builderDexes)];
+}
+
+export async function fetchHyperliquidClearinghouseState(user, { outputDir, name, dex = "" } = {}) {
+  await mkdir(outputDir, { recursive: true });
+  const response = await fetchHyperliquidInfo({ type: "clearinghouseState", user, ...(dex ? { dex } : {}) });
   const body = await response.json();
   await writeFile(join(outputDir, `${name}.json`), JSON.stringify(body, null, 2));
   if (!response.ok) throw new Error(`Hyperliquid state fetch failed for ${name}: ${response.status} ${JSON.stringify(body)}`);
+  if (!Array.isArray(body?.assetPositions)) throw new Error(`Hyperliquid state for ${name} has no positions array`);
   return body;
 }
 
-async function optionalHyperliquidState(url, { outputDir, name, dexes = [""] } = {}) {
+async function optionalHyperliquidState(url, { outputDir, name, dexes = [""], includeBuilderDexes = false } = {}) {
   try {
     const user = hypurrscanWalletFromUrl(url);
     if (!user) throw new Error(`Could not extract a Hyperliquid wallet from ${url}`);
-    const states = await Promise.all(dexes.map((dex) => fetchHyperliquidClearinghouseState(user, {
+    const requestedDexes = includeBuilderDexes ? await fetchHyperliquidPerpDexNames() : dexes;
+    const states = await Promise.all(requestedDexes.map((dex) => fetchHyperliquidClearinghouseState(user, {
       outputDir,
-      name: dexes.length > 1 ? `${name}-${dex || "default"}` : name,
+      name: requestedDexes.length > 1 ? `${name}-${dex || "default"}` : name,
       dex,
     })));
     const state = states.length > 1
-      ? { ...states[0], assetPositions: states.flatMap((entry) => entry.assetPositions || []) }
+      ? { ...states[0], assetPositions: states.flatMap((entry) => entry.assetPositions) }
       : states[0];
     return {
       state,
       status: "available",
       source_name: name,
-      dexes,
+      dexes: requestedDexes,
     };
   } catch (error) {
     return {
@@ -366,7 +386,7 @@ export async function collectMarketViewInput({
     () => collectVuongMc({ outputDir: cacheDir, scrape }),
     () => optionalHyperliquidState(sourceUrls.onchainSorcerer, { outputDir: cacheDir, name: "onchain-sorcerer" }),
     () => optionalHyperliquidState(sourceUrls.onchainSorcererAlt, { outputDir: cacheDir, name: "onchain-sorcerer-alt" }),
-    () => optionalHyperliquidState(sourceUrls.coinbender, { outputDir: cacheDir, name: "coinbender" }),
+    () => optionalHyperliquidState(sourceUrls.coinbender, { outputDir: cacheDir, name: "coinbender", includeBuilderDexes: true }),
     () => optionalHyperliquidState(sourceUrls.cryptoCondom, { outputDir: cacheDir, name: "cryptocondom", dexes: ["", "xyz"] }),
     () => optionalHyperliquidState(sourceUrls.degenDuck, { outputDir: cacheDir, name: "degenduck" }),
     () => optionalHyperliquidState(sourceUrls.tommy, { outputDir: cacheDir, name: "tommy" }),
@@ -476,6 +496,7 @@ export async function collectMarketViewInput({
         display_name: "coinbender_lfg",
         source: "Hypurrscan",
         account_stats: "Live scrape maxAge=0",
+        status: coinbender.status === "unavailable" ? "positions_unavailable" : undefined,
         positions: parseHyperliquidAssetPositions(coinbender.state),
       },
       {

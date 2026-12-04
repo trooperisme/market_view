@@ -14,7 +14,6 @@ export async function requestMarketScan(onProgress) {
     return payload;
   }
 
-  let pending = "";
   function readEvent(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
@@ -23,16 +22,28 @@ export async function requestMarketScan(onProgress) {
     if (event.type === "result") return event.result;
   }
 
-  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
-    const lines = (pending + chunk).split("\n");
-    pending = lines.pop();
-    for (const line of lines) {
-      const result = readEvent(line);
+  const reader = response.body?.getReader();
+  if (reader) {
+    const decoder = new TextDecoder();
+    let pending = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        const lines = (pending + decoder.decode(value, { stream: !done })).split("\n");
+        pending = lines.pop();
+        for (const line of lines) {
+          const result = readEvent(line);
+          if (result) return result;
+        }
+        if (done) break;
+      }
+      const result = readEvent(pending);
       if (result) return result;
+    } finally {
+      void reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
   }
-  const result = readEvent(pending);
-  if (result) return result;
   throw new Error("The scan connection closed before a result arrived.");
 }
 
