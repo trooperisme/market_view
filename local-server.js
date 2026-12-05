@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { DEFAULT_MODEL, LOCAL_PORT, PUBLIC_DIR, RUNS_DIR, timestamp } from "./src/config.js";
 import { loadEnvFile } from "./src/env.js";
 import { isAuthConfigured, isAuthorizedHeader } from "./src/auth.js";
-import { readJsonBody, sendJson, serveStatic } from "./src/http.js";
+import { readJsonBody, sendJson, serveStatic, streamMarketViewRun } from "./src/http.js";
 import { generateMarketViewReport } from "./src/market-view/workflow.js";
 import { getMarketTrends } from "./src/market-trends.js";
 import { listSnapshots, readSnapshotWithComparison, serveSnapshotAsset } from "./src/market-view/snapshots.js";
@@ -77,10 +77,11 @@ async function atlasStatus(req, res) {
   }
 }
 
-async function runMarketView({ model }) {
+async function runMarketView({ model, onProgress }) {
   const result = await generateMarketViewReport({
     live: true,
     model: model || DEFAULT_MODEL,
+    onProgress,
     outputDir: join(RUNS_DIR, `web-${timestamp()}`),
   });
   const persistence = {
@@ -93,6 +94,7 @@ async function runMarketView({ model }) {
 
   if (persistence.enabled) {
     try {
+      onProgress?.(98, "Saving the snapshot");
       comparisonSnapshot = await readLatestMarketViewSnapshot();
       savedSnapshot = await saveMarketViewSnapshot({
         model: result.model,
@@ -147,7 +149,11 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/market-view/run") {
       const body = await readJsonBody(req);
-      sendJson(res, 200, await runMarketView({ model: body.model }));
+      if (String(req.headers.accept || "").includes("application/x-ndjson")) {
+        await streamMarketViewRun(res, (onProgress) => runMarketView({ model: body.model, onProgress }));
+      } else {
+        sendJson(res, 200, await runMarketView({ model: body.model }));
+      }
       return;
     }
 

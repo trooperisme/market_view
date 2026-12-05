@@ -1,0 +1,34 @@
+.terminal-actions{display:flex;align-items:center;gap:8px}
+.terminal-actions #run,#scan-return{background:var(--amber);border:1px solid #ffe1a2;color:#24202b;padding:7px 11px;line-height:1.2;border-radius:2px;font-weight:700;white-space:nowrap;cursor:pointer}
+.terminal-actions #run:hover,#scan-return:hover{background:#ffe6a8}
+.scan-dialog{width:min(1250px,calc(100% - 40px));max-height:calc(100dvh - 34px);margin:auto;padding:0;border:1px solid #6475a7;border-radius:4px;color:var(--ink);background:#111521;box-shadow:0 34px 122px #050610;color-scheme:dark}
+.scan-dialog::backdrop{background:#080a13d9}
+.scan-dialog[open]{animation:scan-enter .2s ease-out}
+.scan-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:53px;padding:8px 22px;border-bottom:1px solid #36405e;background:#181d31;font-size:12px;letter-spacing:.03em}
+.scan-logo{margin-right:8px;color:#ffcb7e;font-size:19px;vertical-align:middle}
+.scan-separator{color:#8392c5;margin:0 5px}
+.scan-dismiss{color:#ccd4ee;border:1px solid #515d85;border-radius:2px;padding:5px 8px;background:#20263b;font-size:11px;cursor:pointer;white-space:nowrap}
+.scan-dismiss:hover{background:#303a57;color:white}
+.scan-content{padding:22px 29px 26px}
+.scan-content h2{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0 0 18px;letter-spacing:-.075em}
+.scan-content h2 span{color:#ffcb7e}
+.scan-wave{height:clamp(175px,39dvh,306px);border:1px solid #37415f;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 64% 50%,#202941 0%,transparent 67%),repeating-linear-gradient(90deg,transparent 0 calc(5% - 1px),#8294c619 calc(5% - 1px) 5%),repeating-linear-gradient(0deg,transparent 0 calc(16.667% - 1px),#8294c623 calc(16.667% - 1px) 16.667%),#101522}
+.scan-wave::before{content:"";position:absolute;inset:50% 0 auto;border-top:1px dashed #7180aa49;pointer-events:none}
+.scan-candle{position:absolute;left:var(--x);top:var(--y);width:clamp(4px,1.02vw,13px);height:var(--h);transform:translate(-50%,-50%);opacity:var(--o);background:currentColor;box-shadow:0 0 12px color-mix(in srgb,currentColor,transparent 72%);color:#99ebbb}
+.scan-candle.down{color:#ff919e}
+.scan-candle::before,.scan-candle::after{content:"";position:absolute;left:50%;width:1px;background:currentColor;opacity:.9}
+.scan-candle::before{height:var(--hi);bottom:100%}.scan-candle::after{height:var(--lo);top:100%}
+.scan-meter{position:relative;margin:24px auto 0;padding:0 11px;width:min(580px,86%)}
+.scan-meter::before,.scan-meter::after{content:"";position:absolute;top:50%;width:10px;height:22px;background:linear-gradient(#7587a7,#303b52 28%,#171b2b 54%,#4d6082);clip-path:polygon(0 50%,100% 0,78% 50%,100% 100%);transform:translateY(-50%)}
+.scan-meter::before{left:0}.scan-meter::after{right:0;transform:translateY(-50%) scaleX(-1)}
+.scan-meter-frame{height:43px;padding:4px;border:1px solid #8493b7;background:linear-gradient(180deg,#526184,#20283f 19%,#131a2d 53%,#3b4969 91%,#7989a9);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px)}
+.scan-meter-track{height:100%;display:grid;position:relative;place-items:center;isolation:isolate;overflow:hidden;border:1px solid #080f20;background:linear-gradient(180deg,#1c2c48,#0e182d 50%,#172741);border-radius:3px;box-shadow:inset 0 1px 4px #010613}
+.scan-meter-fill{position:absolute;inset:0 auto 0 0;width:var(--scan-progress,1%);transition:width .14s linear;background:linear-gradient(180deg,#1d3466 0%,#426caa 25%,#2b79bd 44%,#225a94 62%,#18345f 89%);border-right:1px solid #8ac8ff;box-shadow:inset 0 0 6px #162348,3px 0 9px #4ca7ee70;z-index:-1}
+.scan-meter-label{color:#ffdb83;font-weight:700;font-size:21px;line-height:1;text-shadow:0 1px 3px #071120,0 0 5px #071120;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scan-caption{text-align:center;margin:9px 0 0;color:#acb8dd;font-size:11px}
+.scan-footer{margin-top:14px;text-align:center}
+#scan-return{font-size:11px}
+@keyframes scan-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.scan-dialog{width:calc(100% - 24px)}.scan-top,.scan-content{padding-inline:13px}.scan-meter{width:96%}.scan-wave{height:clamp(165px,34dvh,250px)}.scan-meter-frame{height:37px}}
+@media(max-width:430px){.terminal-actions .local-tag{display:none}}
+@media(prefers-reduced-motion:reduce){.scan-dialog[open]{animation:none}.scan-meter-fill{transition:none}}

@@ -21,6 +21,7 @@ export async function runMarketViewJob({
   outputPrefix = "web",
   source = "live",
   requirePersistence = false,
+  onProgress,
 } = {}) {
   const persistence = {
     enabled: isSupabaseSnapshotStoreConfigured(),
@@ -50,6 +51,7 @@ export async function runMarketViewJob({
     scrapeMaxAttempts,
     llmTimeoutMs,
     llmBackupTimeoutMs,
+    onProgress,
   });
 
   const criticalSourceErrors = (result.normalized?.source_errors || [])
@@ -61,6 +63,7 @@ export async function runMarketViewJob({
 
   let savedSnapshot = null;
   if (persistence.enabled) {
+    onProgress?.(98, "Saving the snapshot");
     try {
       savedSnapshot = await saveMarketViewSnapshot({
         model: result.model,

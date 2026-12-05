@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { HYPERLIQUID_INFO_URL } from "../config.js";
+import { createHyperliquidPerpReader } from "./hyperliquid.js";
 import { categoryFor } from "./parsers.js";
 
 const PEAR_GATEWAY = "https://pro-gateway.pearprotocol.io";
@@ -104,7 +104,7 @@ async function fetchJson(url, options = {}) {
   return response.json();
 }
 
-export async function collectPearVault(url, { outputDir } = {}) {
+export async function collectPearVault(url, { outputDir, fetchState = createHyperliquidPerpReader(outputDir).readAllPerps } = {}) {
   const address = pearVaultAddress(url);
   const positions = [];
   let cursor;
@@ -135,11 +135,7 @@ export async function collectPearVault(url, { outputDir } = {}) {
   if (String(vault?.vaultAddress || "").toLowerCase() !== address || !/^0x[a-fA-F0-9]{40}$/.test(agentAddress)) {
     throw new Error("Pear vault metadata has no matching vault agent address");
   }
-  const agentState = await fetchJson(HYPERLIQUID_INFO_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type: "clearinghouseState", user: agentAddress }),
-  });
+  const agentState = await fetchState(agentAddress, { name: "pear-moritzpike-agent" });
   const allocation = parsePearVaultAllocation(agentState);
   const pairPositions = parsePearVaultPositions({ positions }, instruments, prices);
   if (outputDir) {

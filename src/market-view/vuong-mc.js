@@ -1,5 +1,6 @@
 import { parseDeriveOptionPositions, parseHyperliquidAssetPositions, stripHtml } from './parsers.js';
 import { sourceUrls } from '../config.js';
+import { createHyperliquidPerpReader } from './hyperliquid.js';
 
 export const VUONG_WALLETS = [
   '0xe575ff507bbde43aa48315312365253304dfbe63',
@@ -46,17 +47,13 @@ export function parseVuongOptions({ html = '', markdown = '' }) {
   });
 }
 
-export async function collectVuongMc({ outputDir, deriveCapture, fetchState, scrape }) {
-  if (!fetchState || !scrape) {
-    const collectors = await import('./collectors.js');
-    fetchState ||= collectors.fetchHyperliquidClearinghouseState;
-    scrape ||= collectors.scrapeMarkdown;
-  }
+export async function collectVuongMc({ outputDir, deriveCapture, fetchState = createHyperliquidPerpReader(outputDir).readAllPerps, scrape }) {
+  if (!scrape && !deriveCapture) scrape = (await import('./collectors.js')).scrapeMarkdown;
   const sources = await Promise.all([
     ...VUONG_WALLETS.map(async (wallet, index) => {
       const base = { provider: 'Hyperliquid', wallet_address: wallet, kind: 'perp' };
       try {
-        const state = await fetchState(wallet, { outputDir, name: `hl-${index + 1}` });
+        const state = await fetchState(wallet, { name: `hl-${index + 1}` });
         if (!Array.isArray(state?.assetPositions)) throw new Error('Missing assetPositions in source response');
         const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
         const positions = parseHyperliquidAssetPositions(state).map((position, i) => ({

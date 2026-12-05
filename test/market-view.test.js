@@ -15,6 +15,7 @@ import { vietnamDateKey } from "../api/market-view/daily.js";
 import {
   listMarketViewSnapshots,
   normalizeSupabaseUrl,
+  readLatestMarketViewSnapshot,
   saveMarketViewSnapshot,
   snapshotQuality,
 } from "../src/market-view/supabase-snapshots.js";
@@ -23,6 +24,7 @@ import {
   deltaLabel,
   findLatestPriorSnapshot,
   numericPositionSize,
+  positionDeltaLabel,
   sortTableRowsByPositionValue,
 } from "../public/position-tools.js";
 import { ensureHyperdashDirectionalRead } from "../public/cohort-render.js";
@@ -785,6 +787,15 @@ test("parses position sizes and formats delta labels", () => {
   assert.equal(deltaLabel("", 100), "-");
 });
 
+test("only labels an unmatched HIP-3 row New if the prior snapshot covered its venue", () => {
+  const position = { symbol: "xyz:NET", size: "110 xyz:NET" };
+  assert.equal(positionDeltaLabel(position, undefined, {}), "-");
+  assert.equal(positionDeltaLabel(position, undefined, { hyperliquid_perp_venues: ["", "io"] }), "-");
+  assert.equal(positionDeltaLabel(position, 100, {}), "+10.0%");
+  assert.equal(positionDeltaLabel(position, undefined, { hyperliquid_perp_venues: ["", "xyz"] }), "New");
+  assert.equal(positionDeltaLabel({ symbol: "BTC", size: "1 BTC" }, undefined, {}), "New");
+});
+
 test("indexes prior positions by trader source symbol and side", () => {
   const prior = buildPositionSizeIndex({
     traders: [{
@@ -886,6 +897,18 @@ test("lists Supabase snapshots through PostgREST", async () => {
     assert.equal(snapshots[0].storage, "supabase");
     assert.match(requests[0].url, /^https:\/\/test-project.supabase.co\/rest\/v1\/market_view_snapshots\?/);
     assert.equal(requests[0].options.headers.apikey, "test-service-role");
+  });
+});
+
+test("matches the scheduled snapshot source without double-encoding the colon", async () => {
+  await withSupabaseEnv(async () => {
+    const source = "scheduled:2026-12-03";
+    globalThis.fetch = async (url) => {
+      assert.equal(new URL(url).searchParams.get("source"), "eq." + source);
+      return jsonResponse(200, [{ id: "scheduled-read", source, normalized: { source_errors: [] } }]);
+    };
+    const snapshot = await readLatestMarketViewSnapshot({ source });
+    assert.equal(snapshot?.id, "scheduled-read");
   });
 });
 

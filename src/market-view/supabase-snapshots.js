@@ -160,7 +160,7 @@ export async function readLatestMarketViewSnapshot({ before, after, source } = {
   });
   if (before) params.set("created_at", `lt.${before}`);
   if (after) params.set("created_at", `gte.${after}`);
-  if (source) params.set("source", `eq.${encodeURIComponent(source)}`);
+  if (source) params.set("source", `eq.${source}`);
 
   const rows = await supabaseRequest(`${SNAPSHOTS_TABLE}?${params}`);
   return rows
