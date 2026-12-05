@@ -8,7 +8,6 @@ import {
   FIRECRAWL_MIN_INTERVAL_MS,
   FIRECRAWL_SOURCE_CONCURRENCY,
   FRESH_MAX_AGE_MS,
-  HYPERLIQUID_INFO_URL,
   marketViewHypurrscanOrderSources,
   sourceUrls,
 } from "../config.js";
@@ -23,6 +22,7 @@ import {
   parseLighterPoolStats,
 } from "./parsers.js";
 import { collectPearVault } from "./pear-vault.js";
+import { createHyperliquidPerpReader } from "./hyperliquid.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -173,66 +173,20 @@ export function vaultAddressFromUrl(url) {
   return address;
 }
 
-function fetchHyperliquidInfo(payload) {
-  return fetch(HYPERLIQUID_INFO_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(15000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-}
-
-async function fetchHyperliquidPerpDexNames() {
-  const response = await fetchHyperliquidInfo({ type: "perpDexs" });
-  if (!response.ok) throw new Error(`Hyperliquid perp venue lookup failed: ${response.status}`);
-  const dexes = await response.json();
-  if (!Array.isArray(dexes) || dexes[0] !== null) {
-    throw new Error("Invalid Hyperliquid perp venue list");
-  }
-  const builderDexes = dexes.slice(1).map((dex) => dex?.name);
-  if (builderDexes.some((name) => typeof name !== "string" || !name.trim())) {
-    throw new Error("Invalid Hyperliquid perp venue name");
-  }
-  return ["", ...new Set(builderDexes)];
-}
-
-export async function fetchHyperliquidClearinghouseState(user, { outputDir, name, dex = "" } = {}) {
-  await mkdir(outputDir, { recursive: true });
-  const response = await fetchHyperliquidInfo({ type: "clearinghouseState", user, ...(dex ? { dex } : {}) });
-  const body = await response.json();
-  await writeFile(join(outputDir, `${name}.json`), JSON.stringify(body, null, 2));
-  if (!response.ok) throw new Error(`Hyperliquid state fetch failed for ${name}: ${response.status} ${JSON.stringify(body)}`);
-  if (!Array.isArray(body?.assetPositions)) throw new Error(`Hyperliquid state for ${name} has no positions array`);
-  return body;
-}
-
-async function optionalHyperliquidState(url, { outputDir, name, dexes = [""], includeBuilderDexes = false } = {}) {
+async function optionalHyperliquidState(readAllPerps, url, name) {
   try {
     const user = hypurrscanWalletFromUrl(url);
     if (!user) throw new Error(`Could not extract a Hyperliquid wallet from ${url}`);
-    const requestedDexes = includeBuilderDexes ? await fetchHyperliquidPerpDexNames() : dexes;
-    const states = await Promise.all(requestedDexes.map((dex) => fetchHyperliquidClearinghouseState(user, {
-      outputDir,
-      name: requestedDexes.length > 1 ? `${name}-${dex || "default"}` : name,
-      dex,
-    })));
-    const state = states.length > 1
-      ? { ...states[0], assetPositions: states.flatMap((entry) => entry.assetPositions) }
-      : states[0];
-    return {
-      state,
-      status: "available",
-      source_name: name,
-      dexes: requestedDexes,
-    };
+    const state = await readAllPerps(user, { name });
+    return { state, status: "available", source_name: name };
   } catch (error) {
-    return {
-      state: null,
-      status: "unavailable",
-      source_name: name,
-      error: error.message,
-    };
+    return { state: null, status: "unavailable", source_name: name, error: error.message };
   }
+}
+
+function hyperliquidPositionStatus(positions, ...wallets) {
+  if (wallets.some(wallet => wallet.status === "unavailable")) return "positions_unavailable";
+  return positions.length ? undefined : "no_active_positions";
 }
 
 export async function fetchPearTraderApi(url, { outputDir, name } = {}) {
@@ -352,6 +306,8 @@ export async function collectMarketViewInput({
 } = {}) {
   const cacheDir = join(outputDir, "sources");
   await mkdir(cacheDir, { recursive: true });
+  const { listVenues, readAllPerps } = createHyperliquidPerpReader(cacheDir);
+  const collectWallet = (url, name) => optionalHyperliquidState(readAllPerps, url, name);
   const scrape = (url, options) => optionalScrapeMarkdown(url, {
     ...options,
     maxAttempts: scrapeMaxAttempts,
@@ -380,27 +336,27 @@ export async function collectMarketViewInput({
     moritzpikeVault,
   ] = await runLimited([
     () => scrape(sourceUrls.hansolarLightlens, { outputDir: cacheDir, name: "hansolar-lightlens", timeout: 60000 }),
-    () => optionalHyperliquidState(sourceUrls.hansolarHypurrscan, { outputDir: cacheDir, name: "hansolar-hypurrscan" }),
+    () => collectWallet(sourceUrls.hansolarHypurrscan, "hansolar-hypurrscan"),
     () => scrape(sourceUrls.hansolarLighter, { outputDir: cacheDir, name: "hansolar-lighter", formats: ["markdown", "html", "screenshot"] }),
-    () => optionalHyperliquidState(sourceUrls.kyotoHypurrscan, { outputDir: cacheDir, name: "kyoto-hypurrscan" }),
-    () => fetchHyperliquidClearinghouseState(vaultAddressFromUrl(sourceUrls.giver), { outputDir: cacheDir, name: "giver" }),
-    () => collectVuongMc({ outputDir: cacheDir, scrape }),
-    () => optionalHyperliquidState(sourceUrls.onchainSorcerer, { outputDir: cacheDir, name: "onchain-sorcerer" }),
-    () => optionalHyperliquidState(sourceUrls.onchainSorcererAlt, { outputDir: cacheDir, name: "onchain-sorcerer-alt" }),
-    () => optionalHyperliquidState(sourceUrls.coinbender, { outputDir: cacheDir, name: "coinbender", includeBuilderDexes: true }),
-    () => optionalHyperliquidState(sourceUrls.cryptoCondom, { outputDir: cacheDir, name: "cryptocondom", dexes: ["", "xyz"] }),
-    () => optionalHyperliquidState(sourceUrls.degenDuck, { outputDir: cacheDir, name: "degenduck" }),
-    () => optionalHyperliquidState(sourceUrls.tommy, { outputDir: cacheDir, name: "tommy" }),
-    () => optionalHyperliquidState(sourceUrls.tommyAlt, { outputDir: cacheDir, name: "tommy-alt" }),
-    () => optionalHyperliquidState(sourceUrls.bmwball56, { outputDir: cacheDir, name: "bmwball56" }),
-    () => optionalHyperliquidState(sourceUrls.convexityBtc, { outputDir: cacheDir, name: "convexity-btc" }),
-    () => optionalHyperliquidState(sourceUrls.fhdHypurrscan, { outputDir: cacheDir, name: "fhd" }),
-    () => optionalHyperliquidState(sourceUrls.imBallzyHypurrscan, { outputDir: cacheDir, name: "imballzy" }),
-    () => optionalHyperliquidState(sourceUrls.ansemHypurrscan, { outputDir: cacheDir, name: "ansem", includeBuilderDexes: true }),
+    () => collectWallet(sourceUrls.kyotoHypurrscan, "kyoto-hypurrscan"),
+    () => collectWallet(sourceUrls.giver, "giver"),
+    () => collectVuongMc({ outputDir: cacheDir, scrape, fetchState: readAllPerps }),
+    () => collectWallet(sourceUrls.onchainSorcerer, "onchain-sorcerer"),
+    () => collectWallet(sourceUrls.onchainSorcererAlt, "onchain-sorcerer-alt"),
+    () => collectWallet(sourceUrls.coinbender, "coinbender"),
+    () => collectWallet(sourceUrls.cryptoCondom, "cryptocondom"),
+    () => collectWallet(sourceUrls.degenDuck, "degenduck"),
+    () => collectWallet(sourceUrls.tommy, "tommy"),
+    () => collectWallet(sourceUrls.tommyAlt, "tommy-alt"),
+    () => collectWallet(sourceUrls.bmwball56, "bmwball56"),
+    () => collectWallet(sourceUrls.convexityBtc, "convexity-btc"),
+    () => collectWallet(sourceUrls.fhdHypurrscan, "fhd"),
+    () => collectWallet(sourceUrls.imBallzyHypurrscan, "imballzy"),
+    () => collectWallet(sourceUrls.ansemHypurrscan, "ansem"),
     () => scrape(sourceUrls.hyperdash, { outputDir: cacheDir, name: "hyperdash", formats: ["markdown", "screenshot"], timeout: 60000 }),
     async () => {
       try {
-        return { ...(await collectPearVault(sourceUrls.pearMoritzpikeVault, { outputDir: cacheDir })), status: "available", source_name: "pear-moritzpike-vault" };
+        return { ...(await collectPearVault(sourceUrls.pearMoritzpikeVault, { outputDir: cacheDir, fetchState: readAllPerps })), status: "available", source_name: "pear-moritzpike-vault" };
       } catch (error) {
         return { pairPositions: [], allocation: null, positionCount: 0, status: "unavailable", source_name: "pear-moritzpike-vault", error: error.message };
       }
@@ -419,6 +375,9 @@ export async function collectMarketViewInput({
   const hansolarLightlensPositions = parseLightLensTrader(hansolarLightlens.markdown);
   const hansolarHypurrscanPositions = parseHyperliquidAssetPositions(hansolarHypurrscan.state);
   const hansolarLighterPositions = parseLighterPool(hansolarLighter.markdown, hansolarLighter.html);
+  const giverPositions = parseHyperliquidAssetPositions(giver.state);
+  const degenDuckPositions = parseHyperliquidAssetPositions(degenDuck.state);
+  const bmwball56Positions = parseHyperliquidAssetPositions(bmwball56.state);
   const kyotoHypurrscanPositions = parseHyperliquidAssetPositions(kyotoHypurrscan.state);
   const onchainSorcererPositions = [
     ...withPositionSource(parseHyperliquidAssetPositions(onchainSorcerer.state), "Hyperliquid 0xba4387"),
@@ -439,6 +398,7 @@ export async function collectMarketViewInput({
   const input = {
     run_label: "Market View Live Scrape",
     generated_at: new Date().toISOString(),
+    hyperliquid_perp_venues: await listVenues().catch(() => []),
     freshness: {
       firecrawl_max_age_ms: FRESH_MAX_AGE_MS,
       note: `Live collection requested with Firecrawl maxAge=0. Sources that do not expose rows are marked unavailable instead of filled from stale fixtures. ${includeOpenOrders ? "Hypurrscan open orders included." : "Open-order collection skipped for the bounded web refresh."}`,
@@ -448,6 +408,7 @@ export async function collectMarketViewInput({
       hansolarHypurrscan,
       hansolarLighter,
       kyotoHypurrscan,
+      giver,
       ...vuongMc.position_sources.filter(source => source.status === "unavailable").map(source => ({ status: "unavailable", source_name: `vuong-mc-${source.provider.toLowerCase()}-${source.wallet_address}`, error: source.error })),
       onchainSorcerer,
       onchainSorcererAlt,
@@ -483,8 +444,9 @@ export async function collectMarketViewInput({
         name: "Giver",
         display_name: "Giver",
         source: "Hypurrscan Vault",
-        account_stats: parseHyperliquidAccountStats(giver),
-        positions: parseHyperliquidAssetPositions(giver),
+        account_stats: giver.state ? parseHyperliquidAccountStats(giver.state) : "Live Hyperliquid state unavailable",
+        status: hyperliquidPositionStatus(giverPositions, giver),
+        positions: giverPositions,
       },
       vuongMc,
       {
@@ -492,7 +454,7 @@ export async function collectMarketViewInput({
         display_name: "OnchainSorcerer 🪄",
         source: "Hypurrscan x2",
         account_stats: "Live scrape maxAge=0 | Wallets 0xba4387ac1a36f648d1044b2f79023d1f42aa8ee3 + 0x1a02b0e7d51cccdeb4b9ebedbca5607872dac5fe",
-        status: onchainSorcererPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(onchainSorcererPositions, onchainSorcerer, onchainSorcererAlt),
         positions: onchainSorcererPositions,
       },
       {
@@ -515,15 +477,15 @@ export async function collectMarketViewInput({
         display_name: "DegenDuck",
         source: "Hypurrscan",
         account_stats: "Live scrape maxAge=0",
-        status: parseHyperliquidAssetPositions(degenDuck.state).length ? undefined : "no_active_positions",
-        positions: parseHyperliquidAssetPositions(degenDuck.state),
+        status: hyperliquidPositionStatus(degenDuckPositions, degenDuck),
+        positions: degenDuckPositions,
       },
       {
         name: "tommy",
         display_name: "tommy",
         source: "Hypurrscan x2",
         account_stats: "Live scrape maxAge=0 | Wallets 0x83b1385d8126ecf64bfb3b4254d67eb9db753bcc + 0x57B8cFc502f14CC9eF77668D2208f001e1cCB4fC",
-        status: tommyPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(tommyPositions, tommy, tommyAlt),
         positions: tommyPositions,
       },
       {
@@ -531,8 +493,8 @@ export async function collectMarketViewInput({
         display_name: "bmwball56",
         source: "Hypurrscan",
         account_stats: "Live scrape maxAge=0",
-        status: parseHyperliquidAssetPositions(bmwball56.state).length ? undefined : "no_active_positions",
-        positions: parseHyperliquidAssetPositions(bmwball56.state),
+        status: hyperliquidPositionStatus(bmwball56Positions, bmwball56),
+        positions: bmwball56Positions,
       },
       {
         name: "+convexity (BTC)",
@@ -541,9 +503,7 @@ export async function collectMarketViewInput({
         account_stats: convexityBtc.status === "available"
           ? `Live Hyperliquid state | Wallet 0x5661a070eb13c7c55ac3210b2447d4bea426cbf5 | ${convexityBtcPositions.length} active position${convexityBtcPositions.length === 1 ? "" : "s"}`
           : "Live Hyperliquid state unavailable | Wallet 0x5661a070eb13c7c55ac3210b2447d4bea426cbf5",
-        status: convexityBtc.status === "unavailable"
-          ? "positions_unavailable"
-          : convexityBtcPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(convexityBtcPositions, convexityBtc),
         positions: convexityBtcPositions,
       },
       {
@@ -551,7 +511,7 @@ export async function collectMarketViewInput({
         display_name: "0xfhd",
         source: "Hypurrscan",
         account_stats: `Live scrape maxAge=0 | Wallet 0x5cbdb794b3b36df58a7ce6c1a552f117f061103b | ${fhdPositions.length} active position${fhdPositions.length === 1 ? "" : "s"}`,
-        status: fhdPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(fhdPositions, fhdHypurrscan),
         positions: fhdPositions,
       },
       {
@@ -559,7 +519,7 @@ export async function collectMarketViewInput({
         display_name: "ImBallzy",
         source: "Hypurrscan",
         account_stats: `Live scrape maxAge=0 | Wallet 0x39c3492e9171872eac6a99d9c0b6dbae5d4ae959 | ${imBallzyPositions.length} active position${imBallzyPositions.length === 1 ? "" : "s"}`,
-        status: imBallzyPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(imBallzyPositions, imBallzyHypurrscan),
         positions: imBallzyPositions,
       },
       {
@@ -567,9 +527,7 @@ export async function collectMarketViewInput({
         display_name: "Ansem",
         source: "Hyperliquid",
         account_stats: `Wallet ${hypurrscanWalletFromUrl(sourceUrls.ansemHypurrscan)}`,
-        status: ansem.status === "unavailable"
-          ? "positions_unavailable"
-          : ansemPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(ansemPositions, ansem),
         positions: ansemPositions,
       },
       {
@@ -594,7 +552,7 @@ export async function collectMarketViewInput({
         display_name: "0xKyoto",
         source: "Hypurrscan",
         account_stats: `Live scrape maxAge=0 | Wallet 0x06184a3d663dae6f40420cb536dcab7fe9492475 | ${kyotoHypurrscanPositions.length} active position${kyotoHypurrscanPositions.length === 1 ? "" : "s"}`,
-        status: kyotoHypurrscanPositions.length ? undefined : "no_active_positions",
+        status: hyperliquidPositionStatus(kyotoHypurrscanPositions, kyotoHypurrscan),
         positions: kyotoHypurrscanPositions,
       },
     ], orderSources, openOrderScrapes),

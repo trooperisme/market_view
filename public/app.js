@@ -6,9 +6,10 @@ import { formatVuongSection } from './vuong-mc-format.js';
 import {
   buildPositionSizeIndex,
   deltaClass,
-  deltaLabel,
   findLatestPriorSnapshot,
   numericPositionValue,
+  positionDeltaLabel,
+  positionKey,
   sortTableRowsByPositionValue,
 } from "./position-tools.js";
 import { ensureHyperdashDirectionalRead } from "./cohort-render.js";
@@ -549,7 +550,7 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
     table.classList.add("position-table");
     const deltaHeader = document.createElement("th");
     deltaHeader.textContent = "Position Δ %";
-    deltaHeader.title = "Percent change in absolute position size versus the previous snapshot. Formula: (current size − previous size) ÷ previous size. This is not Options Greek delta. New = no matching prior position; — = no comparison baseline or usable size.";
+    deltaHeader.title = "Percent change in absolute position size versus the previous snapshot. New means the prior scan covered the market and had no matching position. A dash means the baseline or size is unavailable.";
     deltaHeader.setAttribute("aria-label", deltaHeader.title);
     headerCells[headerCells.length - 1].after(deltaHeader);
 
@@ -569,13 +570,8 @@ function enhanceTraderPositionTables(normalized, comparisonNormalized) {
       row.dataset.positionValue = String(positionValue);
 
       const deltaCell = document.createElement("td");
-      const priorSize = previousSizes?.get([
-        trader.display_name || trader.name || "",
-        position?.source || trader.source || "",
-        position?.symbol || "",
-        String(position?.side || "").toLowerCase(),
-      ].join("||"));
-      const label = previousSizes ? deltaLabel(position?.size, priorSize) : "-";
+      const priorSize = previousSizes?.get(positionKey(trader, position));
+      const label = positionDeltaLabel(position, priorSize, comparisonNormalized);
       deltaCell.textContent = label;
       deltaCell.className = `delta-cell ${deltaClass(label)}`;
       row.appendChild(deltaCell);

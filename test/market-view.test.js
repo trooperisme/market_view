@@ -24,6 +24,7 @@ import {
   deltaLabel,
   findLatestPriorSnapshot,
   numericPositionSize,
+  positionDeltaLabel,
   sortTableRowsByPositionValue,
 } from "../public/position-tools.js";
 import { ensureHyperdashDirectionalRead } from "../public/cohort-render.js";
@@ -784,6 +785,15 @@ test("parses position sizes and formats delta labels", () => {
   assert.equal(deltaLabel("1", undefined), "New");
   assert.equal(deltaLabel("1", 0), "New");
   assert.equal(deltaLabel("", 100), "-");
+});
+
+test("only labels an unmatched HIP-3 row New if the prior snapshot covered its venue", () => {
+  const position = { symbol: "xyz:NET", size: "110 xyz:NET" };
+  assert.equal(positionDeltaLabel(position, undefined, {}), "-");
+  assert.equal(positionDeltaLabel(position, undefined, { hyperliquid_perp_venues: ["", "io"] }), "-");
+  assert.equal(positionDeltaLabel(position, 100, {}), "+10.0%");
+  assert.equal(positionDeltaLabel(position, undefined, { hyperliquid_perp_venues: ["", "xyz"] }), "New");
+  assert.equal(positionDeltaLabel({ symbol: "BTC", size: "1 BTC" }, undefined, {}), "New");
 });
 
 test("indexes prior positions by trader source symbol and side", () => {

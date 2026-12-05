@@ -47,6 +47,14 @@ export function deltaLabel(currentSizeValue, previousSize) {
   return `${sign}${delta.toFixed(1)}%`;
 }
 
+export function positionDeltaLabel(position, previousSize, previousSnapshot) {
+  if (!previousSnapshot) return "-";
+  const venue = String(position?.symbol || "").match(/^([a-z0-9_-]+):/i)?.[1];
+  // A missing row in a snapshot without this venue does not establish a new position.
+  if (venue && !(previousSize > 0) && !previousSnapshot.hyperliquid_perp_venues?.includes(venue)) return "-";
+  return deltaLabel(position?.size, previousSize);
+}
+
 export function deltaClass(label) {
   if (label === "New") return "delta-new";
   if (label.startsWith("+")) return "delta-up";
