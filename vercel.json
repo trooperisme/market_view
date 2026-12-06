@@ -28,12 +28,6 @@
       "use": "@vercel/static"
     }
   ],
-  "crons": [
-    {
-      "path": "/api/market-view/daily",
-      "schedule": "0 1 * * *"
-    }
-  ],
   "routes": [
     {
       "src": "/api/atlas-status",
