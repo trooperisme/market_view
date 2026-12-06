@@ -1,19 +1,9 @@
 import { isAuthorizedCronRequest } from "../../lib/auth.js";
-import { DEFAULT_MODEL } from "../../src/config.js";
-import { runMarketViewJob } from "../../src/market-view/server-run.js";
+import { runScheduledMarketViewJob, vietnamDateKey } from "../../src/market-view/scheduled-run.js";
 import {
   isSupabaseSnapshotStoreConfigured,
   readLatestMarketViewSnapshot,
 } from "../../src/market-view/supabase-snapshots.js";
-
-function vietnamDateKey(date = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -40,17 +30,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const result = await runMarketViewJob({
-      model: DEFAULT_MODEL,
-      includeOpenOrders: true,
-      sourceConcurrency: 2,
-      scrapeMaxAttempts: 3,
-      llmTimeoutMs: 30000,
-      llmBackupTimeoutMs: 30000,
-      outputPrefix: `daily-${runKey}`,
-      source: scheduledSource,
-      requirePersistence: true,
-    });
+    const result = await runScheduledMarketViewJob(runKey);
     return res.status(200).json({
       ok: true,
       status: result.summaryFallback ? "complete_fallback" : "complete",
