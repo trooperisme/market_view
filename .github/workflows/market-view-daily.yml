@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '47 0 * * *' # 07:47 ICT
   workflow_dispatch:
+    inputs:
+      snapshot_date:
+        description: "Fallback snapshot date in Vietnam (YYYY-MM-DD)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
       - name: Collect and verify daily snapshot
         run: node scripts/run-daily-market-view.js
         env:
+          MARKET_VIEW_REQUESTED_DATE: ${{ inputs.snapshot_date }}
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

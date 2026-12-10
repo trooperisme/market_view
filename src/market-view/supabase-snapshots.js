@@ -114,13 +114,14 @@ function flattenPositions(snapshotId, normalized) {
   return rows;
 }
 
-async function supabaseRequest(path, { method = "GET", body, headers = {} } = {}) {
+async function supabaseRequest(path, { method = "GET", body, headers = {}, signal } = {}) {
   const baseUrl = normalizeSupabaseUrl();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || !serviceKey) throw new Error("Supabase snapshot store is not configured.");
 
   const response = await fetch(`${baseUrl}/rest/v1/${path}`, {
     method,
+    signal,
     headers: {
       apikey: serviceKey,
       authorization: `Bearer ${serviceKey}`,
@@ -152,20 +153,22 @@ export async function listMarketViewSnapshots({ limit = 20 } = {}) {
     .filter((snapshot) => snapshot.quality.status !== "incomplete");
 }
 
-export async function readLatestMarketViewSnapshot({ before, after, source } = {}) {
+export async function readLatestMarketViewSnapshot({ before, after, source, requireReport = false, signal } = {}) {
   const params = new URLSearchParams({
     select: "id,created_at,title,subtitle,model,source,report,normalized,local_run_snapshot_id",
     order: "created_at.desc",
     limit: "20",
   });
-  if (before) params.set("created_at", `lt.${before}`);
-  if (after) params.set("created_at", `gte.${after}`);
+  if (before) params.append("created_at", `lt.${before}`);
+  if (after) params.append("created_at", `gte.${after}`);
   if (source) params.set("source", `eq.${source}`);
+  if (requireReport) params.set("report", "not.eq.");
 
-  const rows = await supabaseRequest(`${SNAPSHOTS_TABLE}?${params}`);
+  const rows = await supabaseRequest(`${SNAPSHOTS_TABLE}?${params}`, { signal });
   return rows
     .map((row) => normalizeSnapshot(row))
-    .find((snapshot) => snapshot.quality.status !== "incomplete") || null;
+    .find((snapshot) => snapshot.quality.status !== "incomplete"
+      && (!requireReport || snapshot.report.trim())) || null;
 }
 
 export async function readMarketViewSnapshot(id) {
