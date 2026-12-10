@@ -1,4 +1,6 @@
-{
+const marketViewProjectId = "prj_zHevUQyfTdlThslefhrFFmGBmQ7U";
+
+export const config = {
   "version": 2,
   "builds": [
     {
@@ -26,12 +28,6 @@
     {
       "src": "public/**",
       "use": "@vercel/static"
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/market-view/daily-fallback",
-      "schedule": "0 1 * * *"
     }
   ],
   "routes": [
@@ -84,4 +80,9 @@
       "dest": "/public/$1"
     }
   ]
+};
+
+// Both Vercel projects build from main. Only Market View owns this cron.
+if (process.env.VERCEL_PROJECT_ID === marketViewProjectId) {
+  config.crons = [{ path: "/api/market-view/daily-fallback", schedule: "0 1 * * *" }];
 }
