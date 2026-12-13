@@ -1,7 +1,14 @@
-import { runScheduledMarketViewJob, vietnamDateKey } from "../src/market-view/scheduled-run.js";
+import { readDailyMarketViewSnapshot, vietnamDateKey } from "../src/market-view/daily-snapshot.js";
+import { runScheduledMarketViewJob } from "../src/market-view/scheduled-run.js";
 import { readLatestMarketViewSnapshot } from "../src/market-view/supabase-snapshots.js";
 
 const runKey = vietnamDateKey();
+const requestedDate = process.env.MARKET_VIEW_REQUESTED_DATE;
+if (requestedDate && requestedDate !== runKey) {
+  console.log(`Skipping fallback for a different date. The current date is ${runKey} ICT.`);
+  process.exit(0);
+}
+
 const source = `scheduled:${runKey}`;
 const startedAt = Date.now();
 let stage = "configuration";
@@ -15,7 +22,7 @@ try {
   }
 
   stage = "existing snapshot lookup";
-  const existing = await readLatestMarketViewSnapshot({ source });
+  const existing = await readDailyMarketViewSnapshot(runKey);
   if (existing) {
     console.log(`Snapshot ${existing.id} already saved for ${runKey} (${existing.quality.status}).`);
   } else {
