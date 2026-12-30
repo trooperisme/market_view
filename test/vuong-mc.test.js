@@ -103,3 +103,24 @@ test('missing PnL content stays unknown even when its cell has a loss color', ()
   const source=capture(); source.html=source.html.replace('$94.50', '—');
   assert.equal(parseVuongOptions(source)[0].unrealized_pnl_usd, null);
 });
+
+test('Derive confirms zero only for the expected wallet positions page with an explicit empty state', async () => {
+  const url = 'https://app.derive.xyz/wallet/' + VUONG_WALLETS[0] + '?tab=positions';
+  const empty = {
+    raw: { data: { metadata: { url, statusCode: 200 } } },
+    markdown: '# Wallet Lookup\n\nNo open positions\n',
+    html: '<div data-slot="empty-description" class="text-xs [&amp;>a]:underline">No open positions</div>',
+  };
+  const read = async deriveCapture => (await collectVuongMc({
+    deriveCapture, fetchState: async () => ({ assetPositions: [] }),
+  })).position_sources[2];
+  const confirmed = await read(empty);
+  assert.equal(confirmed.status, 'available');
+  assert.deepEqual(confirmed.positions, []);
+  for (const change of [
+    { html: '' }, { markdown: 'Loading...' }, { status: 'unavailable' },
+    { raw: { data: { metadata: { url, statusCode: 503 } } } },
+    { raw: { data: { metadata: { url: url.replace('positions', 'history'), statusCode: 200 } } } },
+    { html: empty.html + '<table><tr><td>Unsupported instrument</td></tr></table>' },
+  ]) assert.equal((await read({ ...empty, ...change })).status, 'unavailable');
+});

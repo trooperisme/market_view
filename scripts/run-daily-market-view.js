@@ -33,7 +33,8 @@ try {
       onProgress(percent) {
         if (percent <= lastProgress) return;
         lastProgress = percent;
-        if (percent >= 96) stage = "snapshot persistence";
+        if (percent >= 98) stage = "snapshot persistence";
+        else if (percent >= 96) stage = "source validation";
         else if (percent >= 76) stage = "market analysis";
         console.log(`${percent}% · ${stage} · ${Math.round((Date.now() - startedAt) / 1000)}s`);
       },
@@ -49,8 +50,14 @@ try {
   }
 } catch (error) {
   // The repository is public. API error bodies can contain private report data.
-  const detail = error.message.startsWith("Market View scrape incomplete;")
-    ? "One or more required sources failed."
+  const categories = error.failedSources?.map(source => {
+    if (source?.startsWith("vuong-mc-derive-")) return "Derive";
+    if (source === "pear-moritzpike-vault") return "Pear";
+    if (["hyperdash", "hansolar-lightlens", "hansolar-lighter"].includes(source)) return "Firecrawl";
+    return "other position source";
+  });
+  const detail = categories?.length
+    ? `Required sources failed: ${[...new Set(categories)].join(", ")}.`
     : "See the last completed stage above.";
   console.error(`Daily Market View failed for ${runKey} during ${stage}. ${detail}`);
   process.exitCode = 1;

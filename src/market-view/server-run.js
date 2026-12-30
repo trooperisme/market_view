@@ -58,7 +58,9 @@ export async function runMarketViewJob({
     .filter((error) => !String(error.source || "").endsWith("-orders"));
   if (persistence.enabled && criticalSourceErrors.length) {
     const sources = criticalSourceErrors.map((error) => error.source).filter(Boolean).join(", ");
-    throw new Error(`Market View scrape incomplete; snapshot not published. Failed sources: ${sources || "unknown"}.`);
+    const failure = new Error(`Market View scrape incomplete; snapshot not published. Failed sources: ${sources || "unknown"}.`);
+    failure.failedSources = criticalSourceErrors.map(error => error.source);
+    throw failure;
   }
 
   let savedSnapshot = null;
