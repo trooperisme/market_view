@@ -47,6 +47,17 @@ export function parseVuongOptions({ html = '', markdown = '' }) {
   });
 }
 
+function confirmsEmptyDerivePositions({ raw, html = '', markdown = '', status }) {
+  const metadata = raw?.data?.metadata ?? raw?.metadata;
+  // Derive uses > inside quoted CSS selectors on the empty-state element.
+  return status !== 'unavailable'
+    && metadata?.statusCode === 200
+    && metadata.url === sourceUrls.vuongMcDerive
+    && /data-slot=["']empty-description["'](?:[^"<>']|"[^"]*"|'[^']*')*>\s*No open positions\s*<\//i.test(html)
+    && /^No open positions\s*$/im.test(markdown)
+    && !/<tr\b/i.test(html) && !markdown.includes('|');
+}
+
 export async function collectVuongMc({ outputDir, deriveCapture, fetchState = createHyperliquidPerpReader(outputDir).readAllPerps, scrape }) {
   if (!scrape && !deriveCapture) scrape = (await import('./collectors.js')).scrapeMarkdown;
   const sources = await Promise.all([
@@ -70,7 +81,9 @@ export async function collectVuongMc({ outputDir, deriveCapture, fetchState = cr
       try {
         const capture = deriveCapture || await scrape(sourceUrls.vuongMcDerive, { outputDir, name: 'derive', formats: ['markdown', 'html'], waitFor: 10000, timeout: 60000, maxAttempts: 2 });
         const positions = parseVuongOptions(capture);
-        if (!positions.length) throw new Error('No option rows confirmed; empty source is not treated as zero positions');
+        if (!positions.length && !confirmsEmptyDerivePositions(capture)) {
+          throw new Error('Derive returned neither option rows nor a verified empty positions page');
+        }
         return { ...base, status: 'available', collected_at: capture.collected_at || new Date().toISOString(), positions };
       } catch (error) { return { ...base, status: 'unavailable', attempted_at: new Date().toISOString(), error: error.message, positions: [] }; }
     })(),
